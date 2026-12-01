@@ -91,10 +91,27 @@ abstract final class AppRoutes {
   static const paperAnalysisPath = '/exams/paper/:paperId/analysis';
   static const paperAnalysisName = 'paperAnalysis';
 
-  /// 我的处境：我在班里/校里排第几、离上一名差多少、哪儿最弱。
-  /// 入口在首页工作台（同样不占底部导航）。
-  static const myStandingPath = '/me/standing';
-  static const myStandingName = 'myStanding';
+  /// 学情洞察：按科目/专业/课程/知识点看 BKT 掌握度与薄弱点。
+  /// 入口在首页工作台（同样不占底部导航）。2026-11-30 起替代「我的处境」。
+  static const myInsightPath = '/me/insight';
+  static const myInsightName = 'myInsight';
+
+  /// 学习画像详情：六轴雷达 + 同班同学对比 + 六项指标的算法说明。
+  /// 入口在「我的」的「学习与成长」分组（2026-11-30）。
+  static const learningProfilePath = '/me/learning-profile';
+  static const learningProfileName = 'learningProfile';
+
+  /// 设置：外观 / 练习偏好 / 学习计划。入口在首页与「我的」的 AppBar 右上角。
+  static const settingsPath = '/settings';
+  static const settingsName = 'settings';
+
+  /// 快捷键指南：设置页的子页面（全屏），样式参考 Windows 的快捷键指南。
+  static const shortcutsPath = '/settings/shortcuts';
+  static const shortcutsName = 'shortcuts';
+
+  /// 错题详情：展示题干、选项、解析、标准答案与当时的错答。
+  static const wrongQuestionDetailPath = '/records/wrong/:questionId';
+  static const wrongQuestionDetailName = 'wrongQuestionDetail';
 
   /// AI 学习路径：BKT 掌握度画像 + 推荐练习 + 专项练题/到期复习。
   /// 全屏页，入口在首页工作台（不占底部导航）。
@@ -139,7 +156,8 @@ abstract final class AppRoutes {
   static String paperLeaderboardOf(String paperId) =>
       '/exams/paper/$paperId/leaderboard';
 
-  static String paperAnalysisOf(String paperId) => '/exams/paper/$paperId/analysis';
+  static String paperAnalysisOf(String paperId) =>
+      '/exams/paper/$paperId/analysis';
 
   static String examsOf(String tab) => '$examsPath?$examsTabQuery=$tab';
 
@@ -147,9 +165,14 @@ abstract final class AppRoutes {
 
   static String materialViewOf(String materialId) => '/materials/$materialId';
 
-  static String practiceResultOf(String sessionId) => '/practice/$sessionId/result';
+  static String practiceResultOf(String sessionId) =>
+      '/practice/$sessionId/result';
 
-  static String sessionReviewOf(String sessionId) => '/practice/$sessionId/review';
+  static String wrongQuestionDetailOf(String questionId) =>
+      '/records/wrong/$questionId';
+
+  static String sessionReviewOf(String sessionId) =>
+      '/practice/$sessionId/review';
 
   static String recordsOf(String tab) => '$recordsPath?$recordsTabQuery=$tab';
 

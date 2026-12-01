@@ -17,6 +17,7 @@ import 'package:mianyang_quiz/router/router.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/state/state.dart';
+import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/records/widgets/favorite_question_tile.dart';
 import 'package:mianyang_quiz/pages/records/widgets/tab_action_bar.dart';
@@ -96,6 +97,10 @@ class _FavoritesTabState extends State<FavoritesTab>
   @override
   Widget buildEmpty(BuildContext context) => EmptyState(
     icon: Icons.star_outline,
+    illustration: const AppPanda(
+      asset: AppPandas.content,
+      size: 120,
+    ),
     title: '还没有收藏的题',
     message: '在题库或题目详情里点收藏，题会收进这里',
     action: DuoButton(

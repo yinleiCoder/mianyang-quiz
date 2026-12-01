@@ -56,12 +56,27 @@ void main() {
     expect(bar.destinations, hasLength(kBottomNavBranches.length + 1));
     expect(find.text('AI 答疑'), findsNothing);
   });
+
+  testWidgets('错题本显示计数徽章，「我的」显示更新红点', (tester) async {
+    await _pump(tester, 0, wrongCount: 12, hasUpdate: true);
+
+    // NavigationDestination 会同时构建 icon 与 selectedIcon，徽章可能出现两份
+    expect(find.text('12'), findsWidgets);
+    expect(find.byType(Badge), findsWidgets);
+  });
+
+  testWidgets('没有错题、没有更新时不画徽章', (tester) async {
+    await _pump(tester, 0);
+    expect(find.byType(Badge), findsNothing);
+  });
 }
 
 Future<void> _pump(
   WidgetTester tester,
   int branch, {
   ValueChanged<int>? onSelect,
+  int wrongCount = 0,
+  bool hasUpdate = false,
 }) async {
   // AppTheme 里用了 .r，必须先初始化 ScreenUtil；两个 enable* 都要显式关掉，
   // 否则桌面尺寸下按 390 的基准放大（见 flutter-screenutil-test-trap）。
@@ -78,6 +93,8 @@ Future<void> _pump(
             currentIndex: branch,
             onSelect: onSelect ?? (_) {},
             onStartPractice: () {},
+            wrongCount: wrongCount,
+            hasUpdate: hasUpdate,
           ),
         ),
       ),

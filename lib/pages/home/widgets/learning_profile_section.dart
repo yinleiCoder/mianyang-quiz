@@ -6,6 +6,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
+import 'package:mianyang_quiz/router/router.dart';
+import 'package:mianyang_quiz/values/values.dart';
+import 'package:mianyang_quiz/widgets/app_lottie.dart';
 import 'package:mianyang_quiz/widgets/learning_profile_view.dart';
 import 'package:mianyang_quiz/utils/utils.dart';
 import 'package:mianyang_quiz/widgets/duo_card.dart';
@@ -58,7 +61,13 @@ class _LearningProfileSectionState extends State<LearningProfileSection> {
           DuoCard(
             child: SizedBox(
               height: 120.r,
-              child: const Center(child: CircularProgressIndicator()),
+              child: Center(
+                child: AppLottie(
+                  asset: AppAnimations.waiting,
+                  width: 110.r,
+                  height: 48.r,
+                ),
+              ),
             ),
           )
         else if (_failed || _profile == null)
@@ -78,7 +87,14 @@ class _LearningProfileSectionState extends State<LearningProfileSection> {
             ),
           )
         else
-          LearningProfileView(profile: _profile!),
+          LearningProfileView(
+            profile: _profile!,
+            // 首页只放摘要；同学对比与指标算法都在详情页（我的 → 学习与成长 → 学习画像）。
+            action: TextButton(
+              onPressed: () => safePush(context, AppRoutes.learningProfilePath),
+              child: const Text('查看详情'),
+            ),
+          ),
       ],
     );
   }

@@ -36,6 +36,10 @@ class PracticeEndedView extends StatelessWidget {
 
     return EmptyState(
       icon: submitted ? Icons.assignment_turned_in_outlined : Icons.block_outlined,
+      // 已交卷是正常结束（默认没有数据动画即可）；已作废给一只安慰熊猫。
+      illustration: submitted
+          ? null
+          : const AppPanda(asset: AppPandas.comfort, size: 120),
       title: submitted ? '本次练习已交卷' : '本次练习已作废',
       message: _message(submitted),
       action: Column(

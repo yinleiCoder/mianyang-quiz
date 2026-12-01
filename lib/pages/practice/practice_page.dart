@@ -23,7 +23,8 @@ class PracticePage extends StatefulWidget {
     super.key,
     required this.sessionId,
     this.mode = PracticeMode.instant,
-    this.shuffleOptions = true,
+    this.shuffleOptions,
+    this.initialSnapshot,
   });
 
   final String sessionId;
@@ -31,7 +32,12 @@ class PracticePage extends StatefulWidget {
   /// 子模式由组卷页决定；从"继续练习"进来时用默认值（即时）。
   final PracticeMode mode;
 
-  final bool shuffleOptions;
+  /// 是否打乱选项。null = 读设置页的本机偏好（2026-11-30 起的唯一入口）。
+  final bool? shuffleOptions;
+
+  /// 开始练习时随路由带过来的会话快照（start RPC 已返回整份题面）。
+  /// 从「继续练习/深链」进来时为 null，需要自己 fetchSession。
+  final PracticeSessionSnapshot? initialSnapshot;
 
   @override
   State<PracticePage> createState() => _PracticePageState();
@@ -45,8 +51,30 @@ class _PracticePageState extends State<PracticePage> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadSession();
+    final snapshot = widget.initialSnapshot;
+    if (snapshot != null) {
+      // 开始练习的快照已经在手上：首帧直接出题，不再为同一份题面多打一次
+      // get_practice_session（跨境网络 0.4–1.5s）。
+      final repository = context.read<PracticeRepository>();
+      _runner = _createRunner(repository, snapshot);
+      _load = const AsyncData(null);
+      unawaited(_loadReasons(repository));
+    } else {
+      _loadSession();
+    }
   }
+
+  PracticeRunner _createRunner(
+    PracticeRepository repository,
+    PracticeSessionSnapshot snapshot,
+  ) => PracticeRunner(
+    repository: repository,
+    snapshot: snapshot,
+    mode: _modeFor(snapshot),
+    shuffleOptions:
+        widget.shuffleOptions ??
+        context.read<PracticePrefsStore>().shuffleOptions,
+  );
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -66,12 +94,7 @@ class _PracticePageState extends State<PracticePage> with WidgetsBindingObserver
       if (!mounted) return;
       // 推荐依据是**解释性数据**，晚一步到不影响作答：先建 Runner 让题面出来，
       // 再在后台补。等它一起回来，等于多等一个网络往返才离开"正在准备练习…"。
-      _runner = PracticeRunner(
-        repository: repository,
-        snapshot: snapshot,
-        mode: _modeFor(snapshot),
-        shuffleOptions: widget.shuffleOptions,
-      );
+      _runner = _createRunner(repository, snapshot);
       setState(() => _load = const AsyncData(null));
       unawaited(_loadReasons(repository));
     } catch (error) {

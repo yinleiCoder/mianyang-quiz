@@ -9,7 +9,11 @@ import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/exam/state/exam_runner.dart';
 
 class ExamAnswerSheet extends StatelessWidget {
-  const ExamAnswerSheet({super.key, required this.runner, required this.onJump});
+  const ExamAnswerSheet({
+    super.key,
+    required this.runner,
+    required this.onJump,
+  });
 
   final ExamRunner runner;
 
@@ -19,13 +23,19 @@ class ExamAnswerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnswerSheetGrid(
-      groups: groupCellsByType(
-        [for (var i = 0; i < runner.total; i++) runner.itemAt(i).qtype],
-        _stateOf,
-      ),
+      groups: groupCellsByType([
+        for (var i = 0; i < runner.total; i++) runner.itemAt(i).qtype,
+      ], _stateOf),
       onJump: onJump,
       typeLabel: (wire) => questionTypeFrom(wire).label,
       summary: '已作答 ${runner.answeredCount}/${runner.total}',
+      // 考试没有单题提交，所以图例里没有 Enter
+      legend: const ShortcutLegend(
+        items: [
+          (keys: AppShortcuts.previousQuestionHint, label: '上一题'),
+          (keys: AppShortcuts.nextQuestionHint, label: '下一题'),
+        ],
+      ),
     );
   }
 

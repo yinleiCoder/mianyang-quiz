@@ -1,4 +1,4 @@
-// 记录页的 widget 测试：三个 Tab 能渲染、能切换、拉不到数据时给出重试。
+// 记录页的 widget 测试：三个 Tab 按「错题本/收藏/练习记录」排列、能切换、拉不到数据时给出重试。
 //
 // 为什么值得测：TabBar/TabBarView 嵌在 Column 里，高度约束写错的表现是整页空白或
 // "Vertical viewport was given unbounded height"——这种错只在真机上才暴露，测试里
@@ -20,18 +20,25 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
-  testWidgets('记录页：三个 Tab 都能切换，失败时各自给出重试', (tester) async {
+  testWidgets('记录页：三个 Tab 按错题本/收藏/练习记录排列，失败时各自给出重试', (tester) async {
     await _pump(tester, const Size(390, 844));
     await tester.pumpAndSettle();
 
-    expect(find.text('练习记录'), findsWidgets);
-    expect(find.text('重试'), findsOneWidget);
+    // 用户 2026-11-30 定的顺序：错题本 → 收藏 → 练习记录
+    final labels = tester
+        .widgetList<Tab>(find.byType(Tab))
+        .map((tab) => tab.text)
+        .toList();
+    expect(labels, ['错题本', '收藏', '练习记录']);
 
-    await tester.tap(find.text('错题本'));
-    await tester.pumpAndSettle();
+    // 初始落在错题本
     expect(find.text('重试'), findsOneWidget);
 
     await tester.tap(find.text('收藏'));
+    await tester.pumpAndSettle();
+    expect(find.text('重试'), findsOneWidget);
+
+    await tester.tap(find.text('练习记录'));
     await tester.pumpAndSettle();
     expect(find.text('重试'), findsOneWidget);
   });

@@ -7,7 +7,6 @@
 
 import 'dart:async';
 
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/utils/utils.dart';
@@ -16,10 +15,8 @@ import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/exam/state/exam_runner.dart';
 import 'package:mianyang_quiz/pages/exam/widgets/exam_answer_sheet.dart';
-import 'package:mianyang_quiz/pages/exam/widgets/exam_bottom_bar.dart';
 import 'package:mianyang_quiz/pages/exam/widgets/exam_confirm_sheet.dart';
-import 'package:mianyang_quiz/pages/exam/widgets/exam_question_area.dart';
-import 'package:mianyang_quiz/pages/exam/widgets/exam_top_bar.dart';
+import 'package:mianyang_quiz/pages/exam/widgets/exam_content.dart';
 import 'package:provider/provider.dart';
 
 class ExamStage extends StatefulWidget {
@@ -105,6 +102,11 @@ class _ExamStageState extends State<ExamStage> {
   /// 应该是两句话——前者要让他知道"时间已经到了，是系统在替他交"。
   Future<void> _submit({bool auto = false}) async {
     if (_runner.submitting) return;
+    // 到点自动交卷时，草稿纸/确认框可能还压在上面：先把最上层弹层收掉，
+    // 否则成绩单会开在它下面（失败重试框也会叠在草稿纸上）。
+    if (auto && mounted && !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
     try {
       await _runner.submit();
     } catch (error) {
@@ -148,43 +150,22 @@ class _ExamStageState extends State<ExamStage> {
       },
       child: ListenableBuilder(
         listenable: _runner,
-        builder: (context, _) => LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= kWideBreakpoint;
-            final column = Column(
-              children: [
-                ExamTopBar(
-                  answered: _runner.answeredCount,
-                  total: _runner.total,
-                  progress: _runner.progress,
-                  deadline: _runner.deadline,
-                  clock: widget.clock,
-                  onExit: _confirmExit,
-                  onExpired: () => _submit(auto: true),
-                  onOpenAnswerSheet: wide ? null : _openAnswerSheet,
-                ),
-                Expanded(
-                  child: ExamQuestionArea(
-                    runner: _runner,
-                    onAnswerChanged: _onAnswerChanged,
-                  ),
-                ),
-                ExamBottomBar(runner: _runner, onFinish: _confirmSubmit),
-              ],
-            );
-
-            if (!wide) return column;
-            return Row(
-              children: [
-                Expanded(child: column),
-                const VerticalDivider(width: 1),
-                SizedBox(
-                  width: 260.r,
-                  child: ExamAnswerSheet(runner: _runner, onJump: _runner.jumpTo),
-                ),
-              ],
-            );
-          },
+        builder: (context, _) => PageStepShortcuts(
+          // 与 ExamBottomBar 的 busy 同口径：交卷在途时不允许再用快捷键翻题。
+          canPrevious: !_runner.submitting && !_runner.isFirst,
+          canNext: !_runner.submitting && !_runner.isLast,
+          onPrevious: _runner.retreat,
+          onNext: _runner.advance,
+          // 不传 onSubmit：考试没有单题提交，Enter 不映射。
+          child: ExamContent(
+            runner: _runner,
+            clock: widget.clock,
+            onExit: _confirmExit,
+            onExpired: () => _submit(auto: true),
+            onOpenAnswerSheet: _openAnswerSheet,
+            onConfirmSubmit: _confirmSubmit,
+            onAnswerChanged: _onAnswerChanged,
+          ),
         ),
       ),
     );

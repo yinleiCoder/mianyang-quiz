@@ -78,19 +78,12 @@ void main() {
     expect(picked, [PracticeMode.sequential]);
   });
 
-  testWidgets('答对后自动跳转：默认开，点一下回调关掉', (tester) async {
-    final changed = <bool>[];
-    await _pump(tester, limit: 20, onAutoAdvanceChanged: changed.add);
+  testWidgets('设置页搬走后，组卷页不再出现三个偏好开关', (tester) async {
+    await _pump(tester, limit: 20);
 
-    // 开关本身要有（默认值由 PracticePrefsStore 提供，这里传 true）
-    final tile = find.widgetWithText(SwitchListTile, '答对后自动跳转');
-    expect(tile, findsOneWidget);
-    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
-
-    await tester.tap(tile);
-    await tester.pump();
-
-    expect(changed, [false], reason: '点一下 = 把自动跳转关掉');
+    expect(find.text('打乱选项顺序'), findsNothing);
+    expect(find.text('练题音效'), findsNothing);
+    expect(find.text('答对后自动跳转'), findsNothing);
   });
 }
 
@@ -100,7 +93,6 @@ Future<void> _pump(
   ValueChanged<int>? onChanged,
   PracticeMode mode = PracticeMode.instant,
   ValueChanged<PracticeMode>? onModeChanged,
-  ValueChanged<bool>? onAutoAdvanceChanged,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1.0;
@@ -117,14 +109,8 @@ Future<void> _pump(
             child: ComposeOptions(
               mode: mode,
               limit: limit,
-              shuffle: true,
-              sound: true,
-              autoAdvance: true,
               onModeChanged: onModeChanged ?? (_) {},
               onLimitChanged: onChanged ?? (_) {},
-              onShuffleChanged: (_) {},
-              onSoundChanged: (_) {},
-              onAutoAdvanceChanged: onAutoAdvanceChanged ?? (_) {},
             ),
           ),
         ),

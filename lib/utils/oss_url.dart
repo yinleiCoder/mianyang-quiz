@@ -29,6 +29,8 @@ abstract final class OssUrl {
   static const int avatarWidth = 96;
   static const int thumbWidth = 720;
   static const int fullWidth = 1600;
+  /// 「我的」页背景：横图铺满头部，1600 足够 2x 屏。
+  static const int backgroundWidth = 1600;
 
   /// 能被 OSS 图片处理接受的扩展名，与网页端 IMAGE_EXTS 及 lib/media-spec.js 一致。硬边界，别扩。
   static const _imageExts = {'png', 'jpg', 'jpeg', 'webp', 'gif'};
@@ -46,6 +48,9 @@ abstract final class OssUrl {
 
   /// 头像：固定小尺寸档。
   static String avatar(String? key) => media(key, width: avatarWidth);
+
+  /// 个人主页背景：横图大尺寸档（backgrounds/…）。
+  static String background(String? key) => media(key, width: backgroundWidth);
 
   /// 图片 → 带 OSS 图片处理的展示地址；非图片、非自有域名一律退化为 [of]。
   static String media(String? key, {int width = thumbWidth}) {

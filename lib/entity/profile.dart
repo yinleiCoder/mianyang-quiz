@@ -35,6 +35,8 @@ abstract class Profile with _$Profile {
     @JsonKey(name: 'school_id') String? schoolId,
     @JsonKey(name: 'is_admin') @Default(false) bool isAdmin,
     @JsonKey(name: 'avatar_url') String? avatarUrl,
+    // 「我的」页背景图（0156）：OSS 相对 key（backgrounds/…），null = 默认封面。
+    @JsonKey(name: 'background_url') String? backgroundUrl,
     String? identity,
     @JsonKey(name: 'enroll_year') int? enrollYear,
     @JsonKey(name: 'major_category') String? majorCategory,

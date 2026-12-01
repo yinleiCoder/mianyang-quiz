@@ -67,7 +67,7 @@ class _AvatarPickerFieldState extends State<AvatarPickerField> {
     if (!mounted) return;
 
     // 服务端只收这三种 MIME，传别的会在签名那一步被拒——先在端上挡一道。
-    final contentType = _contentTypeOf(picked.path);
+    final contentType = imageContentTypeOf(picked.path);
     if (contentType == null) {
       widget.onError?.call('只支持 PNG / JPG / WebP 图片');
       return;
@@ -162,16 +162,4 @@ class _AvatarPickerFieldState extends State<AvatarPickerField> {
       ],
     );
   }
-}
-
-/// 扩展名 → MIME。取不到认识的扩展名时返回 null（调用方提示只支持三种格式）。
-String? _contentTypeOf(String path) {
-  final dot = path.lastIndexOf('.');
-  if (dot < 0) return null;
-  return switch (path.substring(dot + 1).toLowerCase()) {
-    'png' => 'image/png',
-    'jpg' || 'jpeg' => 'image/jpeg',
-    'webp' => 'image/webp',
-    _ => null,
-  };
 }

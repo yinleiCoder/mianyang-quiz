@@ -15,6 +15,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/router/routes.dart';
+import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
@@ -46,14 +47,16 @@ GoRouter createAppRouter(AuthStore auth) {
 
       if (!auth.isSignedIn) return isPublic ? null : AppRoutes.loginPath;
       // 已登录还去登录/注册页，直接送回首页
-      if (isPublic && path != AppRoutes.emailVerifyPath) return AppRoutes.homePath;
+      if (isPublic && path != AppRoutes.emailVerifyPath) {
+        return AppRoutes.homePath;
+      }
       return null;
     },
     routes: [
       // ---------- 登录后的主壳（底部导航内）----------
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
-            AppShell(navigationShell: navigationShell),
+            BadgedAppShell(navigationShell: navigationShell),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -89,7 +92,8 @@ GoRouter createAppRouter(AuthStore auth) {
                 name: AppRoutes.recordsName,
                 builder: (context, state) => RecordsPage(
                   // 结果页会带 ?tab=wrong 直接落到错题本页签
-                  initialTab: state.uri.queryParameters[AppRoutes.recordsTabQuery],
+                  initialTab:
+                      state.uri.queryParameters[AppRoutes.recordsTabQuery],
                 ),
               ),
             ],
@@ -144,18 +148,15 @@ GoRouter createAppRouter(AuthStore auth) {
         path: AppRoutes.practicePath,
         name: AppRoutes.practiceName,
         builder: (context, state) {
-          // 组卷页通过 extra 传子模式与是否乱序；从"继续练习"直接进来时用默认值
-          final extra = state.extra;
-          final mode = extra is ({PracticeMode mode, bool shuffle})
-              ? extra.mode
-              : PracticeMode.instant;
-          final shuffle = extra is ({PracticeMode mode, bool shuffle})
-              ? extra.shuffle
-              : true;
+          // 组卷页通过 extra 传「快照 + 模式」；从"继续练习/深链"直接进来时没有 extra，
+          // 由练习页自己 fetchSession。是否乱序不在这里定：读设置页的本机偏好。
+          final args = state.extra is PracticeRouteArgs
+              ? state.extra! as PracticeRouteArgs
+              : null;
           return PracticePage(
             sessionId: state.pathParameters['sessionId']!,
-            mode: mode,
-            shuffleOptions: shuffle,
+            mode: args?.mode ?? PracticeMode.instant,
+            initialSnapshot: args?.snapshot,
           );
         },
       ),
@@ -165,7 +166,9 @@ GoRouter createAppRouter(AuthStore auth) {
         builder: (context, state) => PracticeResultPage(
           sessionId: state.pathParameters['sessionId']!,
           // extra 的类型不受编译器保证，用 is 判断而不是硬转
-          summary: state.extra is FinishSummary ? state.extra! as FinishSummary : null,
+          summary: state.extra is FinishSummary
+              ? state.extra! as FinishSummary
+              : null,
         ),
       ),
       GoRoute(
@@ -242,11 +245,37 @@ GoRouter createAppRouter(AuthStore auth) {
           paperTitle: state.extra is String ? state.extra! as String : null,
         ),
       ),
-      // 我的处境：全屏页（不在底部导航里），入口在首页工作台
+      // 学情洞察：全屏页（不在底部导航里），入口在首页工作台
       GoRoute(
-        path: AppRoutes.myStandingPath,
-        name: AppRoutes.myStandingName,
-        builder: (context, state) => const MyStandingPage(),
+        path: AppRoutes.myInsightPath,
+        name: AppRoutes.myInsightName,
+        builder: (context, state) => const MyInsightPage(),
+      ),
+      // 学习画像：全屏页，入口在「我的 → 学习与成长」
+      GoRoute(
+        path: AppRoutes.learningProfilePath,
+        name: AppRoutes.learningProfileName,
+        builder: (context, state) => const LearningProfilePage(),
+      ),
+      // 设置：全屏页，入口在首页/我的 AppBar
+      GoRoute(
+        path: AppRoutes.settingsPath,
+        name: AppRoutes.settingsName,
+        builder: (context, state) => const SettingsPage(),
+      ),
+      // 快捷键指南：从设置页进入的整页（顶部搜索 + 分组列表）
+      GoRoute(
+        path: AppRoutes.shortcutsPath,
+        name: AppRoutes.shortcutsName,
+        builder: (context, state) => const ShortcutsPage(),
+      ),
+      // 错题详情：与题库详情分开，因为要多带"我当时的错答"（自读 RPC）
+      GoRoute(
+        path: AppRoutes.wrongQuestionDetailPath,
+        name: AppRoutes.wrongQuestionDetailName,
+        builder: (context, state) => WrongQuestionDetailPage(
+          questionId: state.pathParameters['questionId']!,
+        ),
       ),
       // AI 学习路径：全屏页，入口在首页工作台
       GoRoute(
@@ -284,6 +313,11 @@ class _RouteNotFoundPage extends StatelessWidget {
       appBar: AppBar(title: const Text('页面不存在')),
       body: EmptyState(
         icon: Icons.explore_off_outlined,
+        // 2026-12-01：404 用沉思熊猫，比空图标更有"找不着"的语气。
+        illustration: const AppPanda(
+          asset: AppPandas.thoughtful,
+          size: 140,
+        ),
         title: '没有找到这个页面',
         message: '链接可能已失效，或内容已被移除。',
         action: FilledButton(

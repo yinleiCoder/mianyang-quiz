@@ -47,14 +47,19 @@ class AccuracyChip extends StatelessWidget {
     final wrong = wrongAttempts(attempts: attempts, correct: correct);
     final scope = scopeLabel ?? '全站';
 
-    return Tooltip(
-      message: '$scope $attempts 次作答，答对 $correct 次，错 $wrong 次（不含主观自评题）',
-      child: DuoChip(
-        label: easilyWrong
-            ? '易错 ${Formatters.percent(rate)}'
-            : '错误率 ${Formatters.percent(rate)}',
-        tone: easilyWrong ? DuoChipTone.danger : DuoChipTone.neutral,
-        dense: dense,
+    // 同一行常有多枚 AccuracyChip：每枚的 Tooltip 单独成语义容器，避免 Windows
+    // 无障碍桥把相邻 Tooltip 合并成一个（flutter/flutter#197194）。
+    return Semantics(
+      container: true,
+      child: Tooltip(
+        message: '$scope $attempts 次作答，答对 $correct 次，错 $wrong 次（不含主观自评题）',
+        child: DuoChip(
+          label: easilyWrong
+              ? '易错 ${Formatters.percent(rate)}'
+              : '错误率 ${Formatters.percent(rate)}',
+          tone: easilyWrong ? DuoChipTone.danger : DuoChipTone.neutral,
+          dense: dense,
+        ),
       ),
     );
   }

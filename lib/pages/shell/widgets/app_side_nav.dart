@@ -20,6 +20,8 @@ class AppSideNav extends StatelessWidget {
     super.key,
     required this.currentIndex,
     required this.onSelect,
+    this.wrongCount = 0,
+    this.hasUpdate = false,
   });
 
   /// 侧栏宽度。定死而不是按比例：导航栏的宽度应当稳定，
@@ -28,6 +30,12 @@ class AppSideNav extends StatelessWidget {
 
   final int currentIndex;
   final ValueChanged<int> onSelect;
+
+  /// 「错题本」徽章的错题数；0 不显示。
+  final int wrongCount;
+
+  /// 「我的」是否会显示新版本红点。
+  final bool hasUpdate;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +71,8 @@ class AppSideNav extends StatelessWidget {
                       activeIcon: kNavDestinations[i].activeIcon,
                       selected: i == currentIndex,
                       onTap: () => onSelect(i),
+                      badge: _badgeFor(i),
+                      badgeSemantics: _badgeSemanticsFor(i),
                     ),
                     // 快捷入口（开始练习 / 参加考试）插在**题库下面**（用户 2026-10-12 要求）：
                     // 「看题 → 开练 / 去考试」本来就是同一串动作，中间夹着 AI 答疑与记录
@@ -71,14 +81,25 @@ class AppSideNav extends StatelessWidget {
                     if (i == 1)
                       // 它们 push 一个整页、不是切分支，所以**永远不是选中态**。
                       for (final shortcut in kNavShortcuts)
-                        SideNavItem(
-                          label: shortcut.label,
-                          icon: shortcut.icon,
-                          activeIcon: shortcut.icon,
-                          selected: false,
-                          // 走 safePush：避开分支切换中那 400ms，
-                          // 用户反馈在导航间快速点击「参加考试」偶发闪退。
-                          onTap: () => safePush(context, shortcut.path),
+                        // 快捷入口是相邻的两枚 Tooltip：各自成语义容器，
+                        // 避免 Windows 无障碍桥把它们合并（flutter/flutter#197194）。
+                        Semantics(
+                          container: true,
+                          child: Tooltip(
+                            message: AppShortcuts.withHint(
+                              shortcut.label,
+                              shortcut.hint,
+                            ),
+                            child: SideNavItem(
+                              label: shortcut.label,
+                              icon: shortcut.icon,
+                              activeIcon: shortcut.icon,
+                              selected: false,
+                              // 走 safePush：避开分支切换中那 400ms，
+                              // 用户反馈在导航间快速点击「参加考试」偶发闪退。
+                              onTap: () => safePush(context, shortcut.path),
+                            ),
+                          ),
                         ),
                   ],
                 ],
@@ -88,6 +109,32 @@ class AppSideNav extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// 分支 → 徽章构造器。只有错题本与「我的」两个位置有徽章。
+  ///
+  /// 徽章对读屏排除：Badge 的 Text 会生成语义节点，数量动态变化时在 Windows
+  /// 无障碍桥上容易触发 AXTree 更新失败；数量由 SideNavItem 的 badgeSemantics
+  /// 拼进整行的标签里。
+  Widget Function(Widget icon)? _badgeFor(int branch) {
+    if (branch == kWrongBookBranch && wrongCount > 0) {
+      return (icon) => ExcludeSemantics(
+        child: Badge.count(count: wrongCount, maxCount: 99, child: icon),
+      );
+    }
+    if (branch == kProfileBranch && hasUpdate) {
+      return (icon) =>
+          ExcludeSemantics(child: Badge(smallSize: 8, child: icon));
+    }
+    return null;
+  }
+
+  String? _badgeSemanticsFor(int branch) {
+    if (branch == kWrongBookBranch && wrongCount > 0) {
+      return '有 $wrongCount 道错题';
+    }
+    if (branch == kProfileBranch && hasUpdate) return '有新版本';
+    return null;
   }
 }
 

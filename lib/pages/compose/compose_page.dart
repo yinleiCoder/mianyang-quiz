@@ -12,7 +12,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/state/state.dart';
-import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/compose/start_practice_flow.dart';
 import 'package:mianyang_quiz/pages/compose/widgets/compose_options.dart';
@@ -107,15 +106,8 @@ class _ComposePageState extends State<ComposePage> {
                       ComposeOptions(
                         mode: draft.mode,
                         limit: draft.limit,
-                        shuffle: draft.shuffleOptions,
-                        sound: context.watch<SfxService>().enabled,
-                        autoAdvance: context.watch<PracticePrefsStore>().autoAdvance,
                         onModeChanged: draft.setMode,
                         onLimitChanged: draft.setLimit,
-                        onShuffleChanged: draft.setShuffleOptions,
-                        onSoundChanged: context.read<SfxService>().setEnabled,
-                        onAutoAdvanceChanged:
-                            context.read<PracticePrefsStore>().setAutoAdvance,
                       ),
                       // 轮次只属于顺序讲练（0095）：其余模式按遗忘曲线抽题，没有"第几轮"。
                       if (draft.mode == PracticeMode.sequential) ...[

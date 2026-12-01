@@ -34,6 +34,8 @@ class DuoButton extends StatelessWidget {
     this.expand = true,
     this.loading = false,
     this.compact = false,
+    this.trailing,
+    this.padding,
   });
 
   /// 按钮文案，单行，过长省略（不换行，按钮高度才不会抖）。
@@ -51,12 +53,31 @@ class DuoButton extends StatelessWidget {
   final bool loading;
   final bool compact;
 
+  /// 文案右侧的附加内容（目前用来放键帽）。
+  ///
+  /// 只做排版，颜色由调用方负责：主色按钮里传的键帽必须用 onPrimary，
+  /// 否则中性色压在 primary 上看不清（见 ShortcutKeys.color）。
+  final Widget? trailing;
+
+  /// 覆盖主题的水平内边距。null = 用主题默认（24）。
+  ///
+  /// 刷题页的「作答」按用户口径收窄到 12：底部条还要并排放四枚图标，
+  /// 默认的 24 会给主按钮留下过多空白。
+  final EdgeInsetsGeometry? padding;
+
   @override
   Widget build(BuildContext context) {
     // loading 期间不接受点击：M3 没有加载态，只能借"禁用"这件事，
     // 但配色会由 _loadingStyle 按语气钉回去（禁用态的 38% 灰会让转圈糊掉）。
     final VoidCallback? handlePress = loading ? null : onPressed;
-    final style = _loadingStyle(context) ?? const ButtonStyle();
+    var style = _loadingStyle(context) ?? const ButtonStyle();
+    final customPadding = padding;
+    if (customPadding != null) {
+      // loading 样式之后再 merge：本参数只改 padding，其余配色保持原样
+      style = style.merge(
+        ButtonStyle(padding: WidgetStatePropertyAll(customPadding)),
+      );
+    }
     final sized = compact
         ? AppMetrics.buttonHeightCompact.r
         : AppMetrics.buttonHeight.r;
@@ -117,16 +138,17 @@ class DuoButton extends StatelessWidget {
       textAlign: TextAlign.center,
       style: TextStyle(fontSize: (compact ? 14 : 15).sp),
     );
-    if (leading == null) return text;
+    final extra = trailing;
+    if (leading == null && extra == null) return text;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        leading,
-        SizedBox(width: AppMetrics.gapSm.r),
+        if (leading != null) ...[leading, SizedBox(width: AppMetrics.gapSm.r)],
         // Flexible：Row 里非 flex 的孩子拿不到宽度上限，不加它长文案会撑破按钮。
         Flexible(child: text),
+        if (extra != null) ...[SizedBox(width: AppMetrics.gapSm.r), extra],
       ],
     );
   }

@@ -10,6 +10,7 @@
 import 'package:mianyang_quiz/utils/utils.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'school_queries.dart';
 
 class UserRepository {
   const UserRepository(this._client);
@@ -22,9 +23,7 @@ class UserRepository {
   /// ⚠️ **给 Profile 加字段时必须同时加到这里**，否则模型里那个字段恒为默认值 ——
   /// 不报错、不崩，只是界面上永远显示成"没有"。`phone` 就这么漏过一次：
   /// 模型加了、迁移加了、界面也读了，唯独这里没加，于是手机号账号一律显示「未绑定手机号」。
-  static const _profileColumns =
-      'user_id, name, email, phone, school_id, is_admin, avatar_url, identity, '
-      'enroll_year, major_category, major, class_name, class_id, major_node_id';
+  static const _profileColumns = 'user_id, name, email, phone, school_id, is_admin, avatar_url, background_url, identity, enroll_year, major_category, major, class_name, class_id, major_node_id';
 
   /// 本人档案。未登录（或档案还没被注册触发器建出来）时返回 null。
   /// 调用方拿到后应自己缓存——档案在一次会话里几乎不变，
@@ -67,17 +66,9 @@ class UserRepository {
   }
 
   /// 学校列表。[onlyActive] 为 true 时只取启用中的（注册、改校的选择器用）；
-  /// 展示历史题目来源的校名时才传 false。
-  Future<List<School>> fetchSchools({bool onlyActive = true}) async {
-    try {
-      var query = _client.from('schools').select('id, name, is_active');
-      if (onlyActive) query = query.eq('is_active', true);
-      final rows = await query.order('name');
-      return rows.map(School.fromJson).toList();
-    } catch (error) {
-      throw mapError(error);
-    }
-  }
+  /// 展示历史题目来源的校名时才传 false。实现与 10 分钟缓存见 school_queries.dart。
+  Future<List<School>> fetchSchools({bool onlyActive = true}) =>
+      fetchSchoolsCached(_client, onlyActive: onlyActive);
 
   /// 班级列表（0063）。给了 [schoolId] 就只列该校的班——注册与改就读信息都是
   /// 「先学校后班级」，只有一个学校的名单才配得上下拉框。

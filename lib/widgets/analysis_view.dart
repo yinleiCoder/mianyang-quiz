@@ -11,7 +11,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
-import 'package:mianyang_quiz/widgets/section_header.dart';
+import 'package:mianyang_quiz/widgets/duo_chip.dart';
 import 'package:mianyang_quiz/widgets/answer_summary_view.dart';
 import 'package:mianyang_quiz/widgets/block_list_view.dart';
 
@@ -52,7 +52,10 @@ class AnalysisView extends StatelessWidget {
           ),
         if (showAnswer && hasAnalysis) SizedBox(height: AppMetrics.gapLg.r),
         if (hasAnalysis) ...[
-          const SectionHeader(title: '解析'),
+          // 与「单选题」同款的小标签：解析是正文的注脚，不该用区块大标题
+          // （2026-12-01 用户口径，题目详情 / 背题 / 复盘一起改）。
+          const DuoChip(label: '解析', tone: DuoChipTone.neutral, dense: true),
+          SizedBox(height: AppMetrics.gapMd.r),
           BlockListView(
             blocks: content.analysis,
             textStyle: AppTextStyles.body(context),

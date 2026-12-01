@@ -1,28 +1,28 @@
 // 个人资料页。
 //
-// 职责：读 AuthStore 显示档案（头像/姓名/邮箱/学校/身份/就读信息），
-// 并给出入口：编辑资料、修改就读信息、申请教师身份；
-// 反馈/改密/退出登录三项在 widgets/profile_actions_section.dart（本文件已顶到 200 行）。
-// 不负责：档案的加载与缓存（AuthStore 的事）、表单编辑（EditProfilePage）。
+// 职责：读 AuthStore 显示档案（头像/姓名/邮箱/学校/身份），并按
+// 「学习与成长 / 账号与身份 / 支持与工具 / 安全与退出」给出入口。
+//
+// 2026-12-01 改版（用户要求）：
+//   · 整页 CustomScrollView；用户资料进 SliverAppBar，无卡片、全宽、黑渐变压字；
+//   · 背景图可由用户上传（image_picker → OSS backgrounds/ → profiles.background_url，0156）；
+//   · 原来的 ListView 内容拆到 profile_content_slivers.dart，保证本文件 ≤200 行。
 //
 // 学校名要单独查一次 schools：档案里只有 school_id，没有校名。
 // 查不到时不阻塞整页——学校名只是锦上添花，用来拦住用户看资料就本末倒置了。
 
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/utils/utils.dart';
 import 'package:mianyang_quiz/router/router.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/state/state.dart';
-import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/profile/widgets/confirm_dialog.dart';
-import 'package:mianyang_quiz/pages/profile/widgets/profile_actions_section.dart';
-import 'package:mianyang_quiz/pages/profile/widgets/profile_entry_tile.dart';
-import 'package:mianyang_quiz/pages/profile/widgets/profile_header.dart';
-import 'package:mianyang_quiz/pages/profile/widgets/study_plan_section.dart';
+import 'package:mianyang_quiz/pages/profile/widgets/profile_background_picker.dart';
+import 'package:mianyang_quiz/pages/profile/widgets/profile_content_slivers.dart';
+import 'package:mianyang_quiz/pages/profile/widgets/profile_loading_scaffold.dart';
+import 'package:mianyang_quiz/pages/profile/widgets/profile_sliver_header.dart';
 import 'package:provider/provider.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -35,6 +35,8 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   List<School> _schools = const [];
   bool _requesting = false;
+  bool _backgroundUploading = false;
+  String? _localBackgroundPath;
 
   @override
   void initState() {
@@ -78,7 +80,6 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       await context.read<UserRepository>().requestTeacherIdentity();
       if (!mounted) return;
-      // 档案里的 identity 会变成 teacher_pending，必须重拉一次页面才会变。
       await context.read<AuthStore>().refreshProfile();
       if (!mounted) return;
       _toast('申请已提交，等待学校管理员审核');
@@ -87,6 +88,34 @@ class _ProfilePageState extends State<ProfilePage> {
       _toast(error.message);
     } finally {
       if (mounted) setState(() => _requesting = false);
+    }
+  }
+
+  Future<void> _pickBackground() async {
+    if (_backgroundUploading) return;
+    setState(() => _backgroundUploading = true);
+    try {
+      final upload = await pickAndUploadProfileBackground(
+        context,
+        onError: _toast,
+      );
+      if (upload == null || !mounted) return;
+      // 先本地预览，再写库；上传成功但写库失败时旧背景仍保留，提示错误即可。
+      setState(() => _localBackgroundPath = upload.path);
+      await context
+          .read<ProfileBackgroundRepository>()
+          .updateProfileBackground(backgroundUrl: upload.key);
+      if (!mounted) return;
+      await context.read<AuthStore>().refreshProfile();
+      if (!mounted) return;
+      _toast('背景已更新');
+    } on AppException catch (error) {
+      if (!mounted) return;
+      // 写库失败：本地预览要退回服务端仍在用的旧背景，避免"看着换了、其实没存"。
+      setState(() => _localBackgroundPath = null);
+      _toast(error.message);
+    } finally {
+      if (mounted) setState(() => _backgroundUploading = false);
     }
   }
 
@@ -116,80 +145,43 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _toast(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
+
+  void _openSettings() => safePush(context, AppRoutes.settingsPath);
 
   @override
   Widget build(BuildContext context) {
     // select 而不是 watch：AuthStore 每次登录/登出/保存资料都会通知两次
-    // （_busy 置位一次、复位一次）。watch 整店会让整张资料 ListView 跟着重建，
+    // （_busy 置位一次、复位一次）。watch 整店会让整张资料页跟着重建，
     // 而这里真正依赖的只有 profile 本身。
     final profile = context.select<AuthStore, Profile?>((auth) => auth.profile);
 
+    if (profile == null) {
+      return ProfileLoadingScaffold(onSettings: _openSettings);
+    }
+
     return Scaffold(
-      body: SafeArea(
-        child: profile == null
-            ? const LoadingState(message: '正在加载档案…')
-            : _body(context, profile),
+      body: CustomScrollView(
+        slivers: [
+          ProfileSliverHeader(
+            profile: profile,
+            schoolName: _schoolName(profile.schoolId),
+            localBackgroundPath: _localBackgroundPath,
+            uploading: _backgroundUploading,
+            onPickBackground: _pickBackground,
+            onSettings: _openSettings,
+          ),
+          ProfileContentSlivers(
+            profile: profile,
+            requesting: _requesting,
+            onRequestTeacher: _requestTeacher,
+            onSignOut: _signOut,
+          ),
+        ],
       ),
-    );
-  }
-
-  Widget _body(BuildContext context, Profile profile) {
-    final identity = profile.identityValue;
-
-    return ListView(
-      padding: EdgeInsets.all(AppMetrics.pagePadding.r),
-      children: [
-        // 标题「个人资料」去掉了：底部导航已经标了这是「我的」，
-        // 页面顶部再写一遍只是把内容往下推。下面 ProfileHeader 里的姓名与身份
-        // 已经足够说明"这是谁"。
-        ProfileHeader(
-          profile: profile,
-          schoolName: _schoolName(profile.schoolId),
-        ),
-        SizedBox(height: AppMetrics.gapXl.r),
-        const SectionHeader(title: '账号与身份'),
-        ProfileEntryTile(
-          icon: Icons.edit_outlined,
-          label: '编辑资料',
-          subtitle: '姓名、学校、头像',
-          onTap: () => context.push(AppRoutes.editProfilePath),
-        ),
-        if (identity != Identity.teacher) ...[
-          SizedBox(height: AppMetrics.gapMd.r),
-          ProfileEntryTile(
-            icon: Icons.badge_outlined,
-            label: '修改就读信息',
-            subtitle: '入学年份、专业、班级',
-            onTap: () => context.push(AppRoutes.editProfilePath),
-          ),
-        ],
-        if (identity == Identity.student) ...[
-          SizedBox(height: AppMetrics.gapMd.r),
-          ProfileEntryTile(
-            icon: Icons.school_outlined,
-            label: '申请教师身份',
-            subtitle: '需先绑定学校；通过后可以出题、参与审批',
-            onTap: _requesting ? null : _requestTeacher,
-            trailing: _requesting
-                ? SizedBox(
-                    width: 20.r,
-                    height: 20.r,
-                    child: const CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : null,
-          ),
-        ],
-        // 学习画像 2026-11-05 挪到首页（遗忘曲线上方），这里不再重复渲染。
-        SizedBox(height: AppMetrics.gapXl.r),
-        // 学习计划（今日目标 + 抽题/遗忘曲线原理）：独立组件，避免本文件顶到 200 行
-        const StudyPlanSection(),
-        SizedBox(height: AppMetrics.gapXl.r),
-        // 「其他」区（版本/外观/反馈/改密/退出登录）拆到 widgets/ 里 —— 本文件已到 200 行上限
-        ProfileActionsSection(onSignOut: _signOut),
-      ],
     );
   }
 }

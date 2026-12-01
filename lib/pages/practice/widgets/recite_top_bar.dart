@@ -35,10 +35,14 @@ class ReciteTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onPrev,
-            icon: Icon(Icons.chevron_left, size: 28.r),
-            tooltip: '上一题',
+          // 相邻 Tooltip 各包一层语义容器（flutter/flutter#197194）。
+          Semantics(
+            container: true,
+            child: IconButton(
+              onPressed: onPrev,
+              icon: Icon(Icons.chevron_left, size: 28.r),
+              tooltip: '上一题',
+            ),
           ),
           Expanded(
             child: Text(
@@ -50,10 +54,13 @@ class ReciteTopBar extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(
-            onPressed: onNext,
-            icon: Icon(Icons.chevron_right, size: 28.r),
-            tooltip: '下一题',
+          Semantics(
+            container: true,
+            child: IconButton(
+              onPressed: onNext,
+              icon: Icon(Icons.chevron_right, size: 28.r),
+              tooltip: '下一题',
+            ),
           ),
         ],
       ),

@@ -54,6 +54,9 @@ dependencies:
   url_launcher: ^6.3.2
   share_plus: ^13.3.0
   flutter_svg: ^2.3.0
+  # Lottie 动画（2026-12-01 用户明确要求；此前 AGENTS.md 禁止加动画库的口径已修订）。
+  # 资源集中声明在 AppAnimations（lib/values/app_illustrations.dart），页面里不要散写文件名。
+  lottie: ^3.8.2
   # AI 答疑的内嵌浏览器。**不用官方 webview_flutter**：它只实现 Android/iOS，
   # Windows 上没有任何官方实现（原先只能给"用浏览器打开"的降级入口）。
   # 这个包 Windows 端走 WebView2，**构建机必须把 nuget.exe 放进 PATH**
@@ -119,13 +122,21 @@ flutter:
   assets:
     # 品牌标识：与网页端 public/mianyang.svg 同一张图（两端一致），
     # 用矢量是因为它在 36~56px 之间变化，不必按尺寸各出一档位图。
+    # 2026-12-01 起是「爱心熊猫」。
     - assets/mianyang.svg
+    # Lottie 动画（加载/空状态/签到/结果页/火苗），中文文件名与设计给的资源一致；
+    # 统一走 lib/widgets/app_lottie.dart，不要把路径散落到页面里。
+    - assets/animations/
+    # 熊猫情绪插画（1024 viewBox），统一走 lib/widgets/app_panda.dart。
+    - assets/svgs/
     # 答题音效（程序合成，见 data/services/sfx_service.dart 文件头）
     - assets/sounds/
 
 # 应用图标：源图 assets/app_icon.png（由 assets/mianyang.svg 渲染而来，见 AGENTS.md 第七节）。
 # 改图标 = 换源图 + `dart run flutter_launcher_icons`，Windows 的 .ico 与 Android 的各档
 # mipmap 都会被重新生成，不要手改那些产物。
+# 源图由网页端仓库根目录的 `node scripts/build-brand-icons.mjs`（sharp）生成：
+# 白底圆角、logo 占 80%，同时更新 app/favicon.ico 与 app/icon.svg。
 flutter_launcher_icons:
   image_path: "assets/app_icon.png"
   android: true
@@ -134,12 +145,12 @@ flutter_launcher_icons:
   # 圆形/方形遮罩 —— 源图的 logo 几乎铺满整张，四角会被裁掉，看起来就是"图标太大、显示不全"。
   #
   # 规范：108dp 画布里只有**中间 72dp（66.7%）是安全区**，外围随时可能被遮罩吃掉。
-  # 源图（1024×1024，**仍是旧标识，待换成联盟 logo**，自带约 5% 白边）用 `inset: 18` 内缩后，
+  # 源图（1024×1024，**爱心熊猫，白底圆角，自带 10% 边距**）用 `inset: 10` 内缩后，
   # logo 实际落在画布的 64% 左右 —— 正好填满安全区且留一点余量，各家的圆/方遮罩都不会切到。
   # 背景取白色：源图本来就是白底，换成别的颜色会在 logo 边缘露出一圈异色。
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/app_icon.png"
-  adaptive_icon_foreground_inset: 18
+  adaptive_icon_foreground_inset: 10
 
   windows:
     generate: true

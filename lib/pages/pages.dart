@@ -11,7 +11,8 @@
 library pages;
 
 export 'ai/ai_page.dart';
-export 'analytics/my_standing_page.dart';
+export 'analytics/learning_profile_page.dart';
+export 'analytics/my_insight_page.dart';
 export 'analytics/paper_analysis_page.dart';
 export 'analytics/paper_leaderboard_page.dart';
 export 'auth/email_verify_page.dart';
@@ -39,4 +40,8 @@ export 'profile/feedback_page.dart';
 export 'profile/profile_page.dart';
 export 'records/records_page.dart';
 export 'records/session_review_page.dart';
+export 'records/wrong_question_detail_page.dart';
+export 'settings/settings_page.dart';
+export 'settings/shortcuts_page.dart';
 export 'shell/app_shell.dart';
+export 'shell/badged_app_shell.dart';

@@ -67,11 +67,15 @@ class _PlatformScaleSectionState extends State<PlatformScaleSection> {
         ),
         SizedBox(height: AppMetrics.gapMd.r),
         if (_loading)
-          const DuoCard(
+          DuoCard(
             child: Center(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: CircularProgressIndicator(strokeWidth: 2),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: AppLottie(
+                  asset: AppAnimations.waiting,
+                  width: 100.r,
+                  height: 44.r,
+                ),
               ),
             ),
           )

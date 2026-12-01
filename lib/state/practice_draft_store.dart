@@ -20,7 +20,6 @@ class PracticeDraftStore extends ChangeNotifier {
   PracticeSource _source = PracticeSource.all;
   PracticeMode _mode = PracticeMode.instant;
   int _limit = defaultLimit;
-  bool _shuffleOptions = true;
   int _offset = 0;
   int? _totalAvailable;
   List<String>? _questionIds;
@@ -72,9 +71,6 @@ class PracticeDraftStore extends ChangeNotifier {
   List<String>? get questionIds => _questionIds;
 
   bool get hasPickedQuestions => _questionIds != null && _questionIds!.isNotEmpty;
-
-  /// 选项乱序。默认开启：同一道题反复练时，记住"A 是对的"没有意义。
-  bool get shuffleOptions => _shuffleOptions;
 
   /// 来源决定了哪些筛选条件生效——错题本与收藏两条分支服务端会忽略筛选。
   /// 界面据此禁用无效的筛选项，而不是让用户改了却没反应。
@@ -172,12 +168,6 @@ class PracticeDraftStore extends ChangeNotifier {
   void _resetRound() {
     _offset = 0;
     _totalAvailable = null;
-  }
-
-  void setShuffleOptions(bool value) {
-    if (_shuffleOptions == value) return;
-    _shuffleOptions = value;
-    notifyListeners();
   }
 
   /// 从某个入口进入组卷页时重置为"该入口的默认条件"。

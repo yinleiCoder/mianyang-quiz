@@ -51,4 +51,18 @@ void main() {
     await broken.load();
     expect(broken.autoAdvance, isTrue);
   });
+
+  test('打乱选项默认关（2026-11-30 用户口径）', () {
+    expect(PracticePrefsStore().shuffleOptions, isFalse);
+  });
+
+  test('打乱选项打开后能持久化', () async {
+    final store = PracticePrefsStore();
+    await store.setShuffleOptions(true);
+    expect(store.shuffleOptions, isTrue);
+
+    final restored = PracticePrefsStore();
+    await restored.load();
+    expect(restored.shuffleOptions, isTrue);
+  });
 }

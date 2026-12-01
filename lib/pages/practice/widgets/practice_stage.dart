@@ -3,7 +3,7 @@
 // 这里是**交互规则**的落点（什么时候自动判题、什么时候可以交卷）。
 //
 // 即时模式：
-//   · 单选/判断选完立即判题；多选/填空/主观点「检查」
+//   · 单选/判断选完立即判题；多选/填空/主观点「作答」
 //   · **答对停 1 秒自动进下一题**（AutoAdvanceController，可在开始练习页关掉）；
 //     答错停在原地等用户点「继续」
 // 批量模式：只记草稿，上一题/下一题/答题卡自由切换，交卷时才提交。
@@ -22,7 +22,7 @@ import 'package:mianyang_quiz/pages/practice/state/practice_runner.dart';
 import 'package:mianyang_quiz/pages/practice/widgets/practice_ended_view.dart';
 import 'package:mianyang_quiz/pages/practice/widgets/practice_error_toast.dart';
 import 'package:mianyang_quiz/pages/practice/widgets/practice_layout.dart';
-import 'package:mianyang_quiz/pages/practice/widgets/practice_settings_sheet.dart';
+import 'package:mianyang_quiz/pages/practice/widgets/practice_shortcuts.dart';
 import 'package:mianyang_quiz/pages/practice/widgets/quit_confirm_sheet.dart';
 import 'package:provider/provider.dart';
 
@@ -82,7 +82,8 @@ class _PracticeStageState extends State<PracticeStage> {
     // 点选项的轻响只在**不会紧接着响判定音**时放：
     // 单选/判断在即时模式会立刻响「答对/答错」，再叠一记就糊了；
     // 批量模式与考试不判题（单选若静音就成了哑巴），所以照常响。
-    if (!willGradeNow && (answer is ChoiceAnswer || answer is TrueFalseAnswer)) {
+    if (!willGradeNow &&
+        (answer is ChoiceAnswer || answer is TrueFalseAnswer)) {
       unawaited(context.read<SfxService>().selectOption());
     }
 
@@ -101,25 +102,26 @@ class _PracticeStageState extends State<PracticeStage> {
     final answeredIndex = _runner.index;
     setState(() => _checking = true);
     try {
-      await _runner.check();
-      if (!mounted) return;
-      // 音效跟着判定结果走（选完立刻出声，不等交卷）。用 context.read 取一次、不监听：
-      // 开关只影响后续播放，不需要它触发重建。
-      final verdict = _runner.current.verdict;
-      final sfx = context.read<SfxService>();
-      if (verdict == true) {
-        unawaited(sfx.correct());
-        // 答对才自动跳；答错/主观题/顺序练习都停在原地等用户。
-        // 是否自动跳由用户在开始练习页的开关决定（默认开，见 PracticePrefsStore）。
-        if (_runner.index == answeredIndex) {
-          _autoAdvance.schedule(
-            answeredIndex,
-            enabled: context.read<PracticePrefsStore>().autoAdvance,
-          );
-        }
-      } else if (verdict == false) {
-        unawaited(sfx.wrong());
-      }
+      await _runner.check(
+        // 音效与自动跳题跟着**本地判定**走，不等提交 RPC（跨境一次 0.4–1.5s）。
+        // 服务端结果仍会覆盖本地判定，AutoAdvance 在计时器触发时会再核对一次。
+        onLocalVerdict: (verdict) {
+          if (!mounted) return;
+          final sfx = context.read<SfxService>();
+          if (verdict) {
+            unawaited(sfx.correct());
+            // 答对才自动跳；答错/主观题/顺序练习都停在原地等用户。
+            if (_runner.index == answeredIndex) {
+              _autoAdvance.schedule(
+                answeredIndex,
+                enabled: context.read<PracticePrefsStore>().autoAdvance,
+              );
+            }
+          } else {
+            unawaited(sfx.wrong());
+          }
+        },
+      );
     } catch (error) {
       if (!mounted) return;
       await showPracticeSubmitError(context, _runner, error, prefix: '提交失败');
@@ -166,29 +168,30 @@ class _PracticeStageState extends State<PracticeStage> {
     return ListenableBuilder(
       listenable: _runner,
       builder: (context, _) {
-        // 会话结束（打开时就已经结束，或作答途中在别处被结束）：换成结束态，
-        // **一道题都不许再答** —— 服务端会拒绝之后每一次提交，而本地判分照样显示对错，
-        // 让人答下去等于白答一整场（见 PracticeEndedView 的说明）
+        // 会话结束（打开时已结束，或途中在别处被结束）：换成结束态，**一道题都不许再答**——
+        // 服务端会拒绝之后每次提交，而本地判分照样显示对错，让人答下去等于白答一整场。
         final ended = _runner.ended;
         if (ended != null) return PracticeEndedView(snapshot: ended);
 
-        return PracticeLayout(
+        return PracticeShortcuts(
           runner: _runner,
-          graded: _runner.current.isGraded,
-          // 判完就锁定选项、并把标准答案与解析摆出来。顺序练习与即时练习同属"选中即判"，
-          // 所以这里用 mode 的能力位而不是枚举比较——将来再加一种即时类模式不用改三处。
-          instant: _runner.mode.gradesImmediately,
           checking: _checking,
           finishing: _finishing,
-          onAnswerChanged: _onAnswerChanged,
-          onExit: () {
-            _autoAdvance.cancel();
-            confirmQuitPractice(context, _runner);
-          },
           onCheck: _check,
           onContinue: _continue,
-          onFinish: _finish,
-          onOpenSettings: () => openPracticeSettings(context),
+          child: PracticeLayout(
+            runner: _runner,
+            checking: _checking,
+            finishing: _finishing,
+            onAnswerChanged: _onAnswerChanged,
+            onExit: () {
+              _autoAdvance.cancel();
+              confirmQuitPractice(context, _runner);
+            },
+            onCheck: _check,
+            onContinue: _continue,
+            onFinish: _finish,
+          ),
         );
       },
     );

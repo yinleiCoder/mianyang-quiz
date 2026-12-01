@@ -13,7 +13,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/utils/utils.dart';
-import 'package:mianyang_quiz/widgets/question_view.dart';
+
+import 'answer_enter_guard.dart';
+import 'question_view.dart';
+import 'submit_answer_intent.dart';
 
 class FillBlankInputView extends StatefulWidget {
   const FillBlankInputView({
@@ -91,8 +94,9 @@ class _FillBlankInputViewState extends State<FillBlankInputView> {
   /// 外部作答 → 输入框。只在文本真的不同时写：每次都写会把光标顶到末尾。
   /// answerOnly（背题）不回填：那种场景下不该显示用户此前的作答。
   void _syncFromAnswer() {
-    final values =
-        widget.reveal == AnswerReveal.answerOnly ? const <String>[] : _values;
+    final values = widget.reveal == AnswerReveal.answerOnly
+        ? const <String>[]
+        : _values;
     for (var i = 0; i < _controllers.length; i++) {
       final text = i < values.length ? values[i] : '';
       if (_controllers[i].text != text) _controllers[i].text = text;
@@ -100,54 +104,62 @@ class _FillBlankInputViewState extends State<FillBlankInputView> {
   }
 
   /// 作答一律从输入框本身取出（它就是当前输入的真值），不拼 _values。
-  void _emit() =>
-      widget.onAnswerChanged(BlankAnswer([for (final c in _controllers) c.text]));
+  void _emit() => widget.onAnswerChanged(
+    BlankAnswer([for (final c in _controllers) c.text]),
+  );
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < _controllers.length; i++)
-          Padding(
-            padding: EdgeInsets.only(bottom: AppMetrics.gapMd.r),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  // 与输入框里的第一行文字对齐：框内边距 + 描边
-                  padding: EdgeInsets.only(
-                    top: AppMetrics.gapMd.r + AppMetrics.hairline.r,
+    return AnswerEnterGuard(
+      readOnly: widget.readOnly,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < _controllers.length; i++)
+            Padding(
+              padding: EdgeInsets.only(bottom: AppMetrics.gapMd.r),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    // 与输入框里的第一行文字对齐：框内边距 + 描边
+                    padding: EdgeInsets.only(
+                      top: AppMetrics.gapMd.r + AppMetrics.hairline.r,
+                    ),
+                    child: Text(
+                      '第 ${i + 1} 空',
+                      style: AppTextStyles.caption(context)
+                          .copyWith(color: scheme.onSurfaceVariant),
+                    ),
                   ),
-                  child: Text(
-                    '第 ${i + 1} 空',
-                    style: AppTextStyles.caption(context)
-                        .copyWith(color: scheme.onSurfaceVariant),
+                  SizedBox(width: AppMetrics.gapSm.r),
+                  Expanded(
+                    child: TextField(
+                      controller: _controllers[i],
+                      readOnly: widget.readOnly,
+                      onSubmitted: (_) => Actions.maybeInvoke(
+                        context,
+                        const SubmitAnswerIntent(),
+                      ),
+                      onChanged: (_) {
+                        // 只有"显示对错"的场景才需要本组件重建（suffix 图标随输入变）。
+                        // 其余场景 _emit 已经会让父级重建，这里再 setState 是白重画一遍。
+                        // **不做去抖**：检查/交卷按钮可能紧跟输入被点，延迟通知会吞掉
+                        // 最后一个字符；现有组件测试也按"输入后立即回调"写契约。
+                        if (widget.reveal == AnswerReveal.graded) {
+                          setState(() {});
+                        }
+                        _emit();
+                      },
+                      decoration: _decoration(context, i),
+                    ),
                   ),
-                ),
-                SizedBox(width: AppMetrics.gapSm.r),
-                Expanded(
-                  child: TextField(
-                    controller: _controllers[i],
-                    readOnly: widget.readOnly,
-                    onChanged: (_) {
-                      // 只有"显示对错"的场景才需要本组件重建（suffix 图标随输入变）。
-                      // 其余场景 _emit 已经会让父级重建，这里再 setState 是白重画一遍。
-                      // **不做去抖**：检查/交卷按钮可能紧跟输入被点，延迟通知会吞掉
-                      // 最后一个字符；现有组件测试也按"输入后立即回调"写契约。
-                      if (widget.reveal == AnswerReveal.graded) {
-                        setState(() {});
-                      }
-                      _emit();
-                    },
-                    decoration: _decoration(context, i),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -163,7 +175,8 @@ class _FillBlankInputViewState extends State<FillBlankInputView> {
     if (widget.reveal == AnswerReveal.graded &&
         widget.answer != null &&
         expected.isNotEmpty) {
-      final ok = typed.trim().isNotEmpty &&
+      final ok =
+          typed.trim().isNotEmpty &&
           normAnswerText(typed) == normAnswerText(expected);
       suffix = Icon(
         ok ? Icons.check_circle_outline : Icons.cancel_outlined,
@@ -179,7 +192,8 @@ class _FillBlankInputViewState extends State<FillBlankInputView> {
       helperText: widget.reveal == AnswerReveal.none || expected.isEmpty
           ? null
           : '正确答案：$expected',
-      helperStyle: AppTextStyles.caption(context).copyWith(color: context.semantic.success),
+      helperStyle: AppTextStyles.caption(context)
+          .copyWith(color: context.semantic.success),
     );
   }
 }

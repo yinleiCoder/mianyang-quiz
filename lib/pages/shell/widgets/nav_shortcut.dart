@@ -13,12 +13,14 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/router/router.dart';
+import 'package:mianyang_quiz/values/values.dart';
 
 class NavShortcut {
   const NavShortcut({
     required this.label,
     required this.icon,
     required this.path,
+    required this.hint,
   });
 
   final String label;
@@ -26,6 +28,9 @@ class NavShortcut {
 
   /// 目标路由。是**整页**（push），不是分支路径。
   final String path;
+
+  /// tooltip 里的快捷键提示（`Ctrl+D` 这种）。
+  final String hint;
 }
 
 const List<NavShortcut> kNavShortcuts = [
@@ -33,10 +38,12 @@ const List<NavShortcut> kNavShortcuts = [
     label: '开始练习',
     icon: Icons.play_circle_outline,
     path: AppRoutes.composePath,
+    hint: AppShortcuts.startPracticeHint,
   ),
   NavShortcut(
     label: '参加考试',
     icon: Icons.assignment_outlined,
     path: AppRoutes.examsPath,
+    hint: AppShortcuts.takeExamHint,
   ),
 ];

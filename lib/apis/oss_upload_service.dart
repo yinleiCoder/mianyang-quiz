@@ -14,6 +14,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/utils/utils.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
@@ -33,6 +34,9 @@ abstract final class OssPurpose {
   /// 头像，≤5MB，仅 image/png、image/jpeg、image/webp。
   static const String avatar = 'avatar';
 
+  /// 「我的」页背景图，≤8MB，仅 image/png、image/jpeg、image/webp（0156）。
+  static const String profileBackground = 'profile_background';
+
   // 服务端还有第三个用途 `material`（复习资料，文档档放宽到 2GB），
   // **本端不定义它的常量**：资料由教师在网页端上传，客户端只读。
   // 这里留一行是为了下次看到"服务端有三个用途、客户端只有两个"时不用去翻服务端代码。
@@ -40,16 +44,17 @@ abstract final class OssPurpose {
 
 class OssUploadService {
   OssUploadService(this._client, {Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                // 连不上 OSS/签名接口时别无限转圈；上传大文件（1GB 视频）
-                // 的发送上限按 OSS policy 的 60 分钟留足余量。
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(seconds: 60),
-                sendTimeout: const Duration(minutes: 45),
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              // 连不上 OSS/签名接口时别无限转圈；上传大文件（1GB 视频）
+              // 的发送上限按 OSS policy 的 60 分钟留足余量。
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 60),
+              sendTimeout: const Duration(minutes: 45),
+            ),
+          );
 
   final SupabaseClient _client;
   final Dio _dio;
@@ -66,9 +71,14 @@ class OssUploadService {
     required int size,
   }) async {
     try {
-      Future<Response<Map<String, dynamic>>> send(String token) => _dio.post(
-            '${Env.apiBaseUrl}/api/oss/sign',
-            data: {'purpose': purpose, 'contentType': contentType, 'size': size},
+      Future<Response<Map<String, dynamic>>> send(String base, String token) =>
+          _dio.post(
+            '$base/api/oss/sign',
+            data: {
+              'purpose': purpose,
+              'contentType': contentType,
+              'size': size,
+            },
             options: Options(
               headers: {'Authorization': 'Bearer $token'},
               contentType: Headers.jsonContentType,
@@ -79,7 +89,26 @@ class OssUploadService {
 
       var token = _client.auth.currentSession?.accessToken;
       if (token == null) throw const AuthException();
-      var response = await send(token);
+
+      // 签名服务地址。开发配置把 API_BASE_URL 指向 http://localhost:3000，
+      // 但桌面/手机客户端的大部分功能直连 Supabase，联调时很容易**忘了起网页端
+      // dev server**——那样签名请求会直接 connectionError，表现就是
+      // 「更换背景提示网络失败」。站点地址（SHARE_BASE_URL）跑的是同一个后端，
+      // 连不上时回退一次；服务端明确回了 4xx/5xx 不重试，别把真实错误藏起来。
+      var base = Env.apiBaseUrl.trim();
+      Response<Map<String, dynamic>> response;
+      try {
+        response = await send(base, token);
+      } on DioException catch (error) {
+        final fallback = Env.shareBaseUrl.trim();
+        final unreachable =
+            error.type == DioExceptionType.connectionError ||
+            error.type == DioExceptionType.connectionTimeout;
+        if (!unreachable || fallback.isEmpty || fallback == base) rethrow;
+        debugPrint('签名接口 $base 连不上，回退到 $fallback');
+        base = fallback;
+        response = await send(base, token);
+      }
 
       // 令牌可能在请求途中过期：刷新一次再重放（与 auth_refresh_client 同口径）。
       // 不接这一步的话，上传按钮会一直报「会话已过期」，只能手动重登。
@@ -87,7 +116,7 @@ class OssUploadService {
         final refreshed = await _client.auth.refreshSession();
         token = refreshed.session?.accessToken;
         if (token == null) throw const AuthException();
-        response = await send(token);
+        response = await send(base, token);
       }
       final body = response.data;
       if (response.statusCode != 200 || body == null) {

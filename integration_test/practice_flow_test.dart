@@ -107,12 +107,13 @@ void main() {
 
     // ---- 等首页学情真的回来 ----
     // `launchAndLogin` 只等到主壳出现，而**首页数据还在路上**：
-    // 那时 AsyncView 显示的是转圈，ListView 里一个子项都没建，
-    // 直接去点「开始一次练习」会报 "could not find any matching widgets"。
+    // 那时 AsyncSliverView 显示的是等待动画，sliver 里一个子项都没建，
+    // 直接去点入口会报 "could not find any matching widgets"。
     await waitFor(tester, find.textContaining('你好，'), what: '首页学情加载完成');
 
     // ---- 进组卷页 ----
-    await tester.tap(find.widgetWithText(DuoButton, '开始一次练习'));
+    // 2026-12-01 起首页入口是宫格卡片（HomeActionTile），不再是 DuoButton。
+    await tester.tap(find.byKey(const ValueKey('home-action-start-practice')));
     await tester.pump();
     await waitFor(tester, find.byType(ComposePage), what: '组卷页');
 
@@ -146,11 +147,11 @@ void main() {
     //
     // **不能假设进来时是个"没答过的题"**：走「继续上次的练习」时，
     // 服务端会把已答的题的判定一并恢复回来，那这题一进来就带着反馈条、
-    // 根本没有「检查」可点。所以这里是个有界循环：已判过就翻到下一题，没判过就答它。
+    // 根本没有「作答」可点。所以这里是个有界循环：已判过就翻到下一题，没判过就答它。
     var proved = false;
     for (var attempt = 1; attempt <= 5 && !proved; attempt++) {
       final state = await waitForAny(tester, {
-        'check': find.widgetWithText(DuoButton, '检查'),
+        'check': find.widgetWithText(DuoButton, '作答'),
         'feedback': find.byType(PracticeFeedbackBar),
         'batch': find.byType(BatchNavBar),
       }, what: '练习页底部操作条（第 $attempt 次尝试）');
@@ -173,16 +174,16 @@ void main() {
       await tester.pump();
 
       // **即时练习是「选完立刻出对错」**（组卷页自己的原话）——
-      // 选择题一点选项就提交了，这时「检查」已经消失（它变成了反馈条）。
-      // 「检查」只留给填空/主观这类需要显式提交的题型。
-      // 所以选完之后两种都可能：已判 → 直接等反馈条；未判 → 再点一下「检查」。
+      // 选择题一点选项就提交了，这时「作答」已经消失（它变成了反馈条）。
+      // 「作答」只留给填空/主观这类需要显式提交的题型。
+      // 所以选完之后两种都可能：已判 → 直接等反馈条；未判 → 再点一下「作答」。
       final afterPick = await waitForAny(tester, {
         'feedback': find.byType(PracticeFeedbackBar),
-        'check': find.widgetWithText(DuoButton, '检查'),
+        'check': find.widgetWithText(DuoButton, '作答'),
       }, what: '选完之后（第 $attempt 次尝试）');
 
       if (afterPick == 'check') {
-        await tester.tap(find.widgetWithText(DuoButton, '检查'));
+        await tester.tap(find.widgetWithText(DuoButton, '作答'));
         await tester.pump();
       }
 

@@ -19,6 +19,7 @@ import 'package:mianyang_quiz/pages/shell/widgets/app_bottom_nav.dart';
 import 'package:mianyang_quiz/pages/shell/widgets/app_side_nav.dart';
 import 'package:mianyang_quiz/pages/shell/widgets/nav_destinations.dart';
 import 'package:mianyang_quiz/router/router.dart';
+import 'package:mianyang_quiz/values/values.dart';
 
 void main() {
   /// 与真实路由同构：五个分支挂在外壳下，组卷/考试是**壳之外**的整页。
@@ -128,5 +129,48 @@ void main() {
         .length;
     // 首页分支被选中，正好 1 个
     expect(selected, 1, reason: '只有当前分支该是选中态');
+  });
+
+  testWidgets('侧栏：错题本显示计数徽章，「我的」显示更新红点', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ScreenUtilInit(
+        designSize: const Size(390, 844),
+        enableScaleWH: () => false,
+        enableScaleText: () => false,
+        builder: (context, _) => MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: AppSideNav(
+              currentIndex: 0,
+              onSelect: (_) {},
+              wrongCount: 7,
+              hasUpdate: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('7'), findsOneWidget);
+    // 计数徽章 + 更新红点
+    expect(find.byType(Badge), findsNWidgets(2));
+    final semanticLabels = tester
+        .widgetList<Semantics>(find.byType(Semantics))
+        .map((s) => s.properties.label ?? '')
+        .toList();
+    expect(
+      semanticLabels.any((label) => label.contains('有 7 道错题')),
+      isTrue,
+      reason: '读屏要能听出错题数',
+    );
+    expect(
+      semanticLabels.any((label) => label.contains('有新版本')),
+      isTrue,
+    );
   });
 }

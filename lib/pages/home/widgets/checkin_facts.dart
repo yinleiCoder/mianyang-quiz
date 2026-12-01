@@ -33,7 +33,7 @@ class CheckinFacts extends StatelessWidget {
           Expanded(
             child: _Fact(
               icon: Icons.calendar_month_outlined,
-              label: '累计打卡',
+              label: '累计签到',
               value: '$totalDays 天',
             ),
           ),
@@ -49,7 +49,7 @@ class CheckinFacts extends StatelessWidget {
           Expanded(
             child: _Fact(
               icon: Icons.task_alt_rounded,
-              label: '今日已答',
+              label: '今日学习',
               value: '$todayAnswers 题',
             ),
           ),

@@ -56,7 +56,8 @@ void main() {
     await _pump(tester, '/profile');
     await tester.pump();
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // 2026-12-01 起加载态是 Lottie（等待.json），不再是转圈。
+    expect(find.byKey(const ValueKey('loading-lottie')), findsOneWidget);
   });
 }
 

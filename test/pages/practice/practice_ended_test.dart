@@ -71,8 +71,28 @@ void main() {
     expect(repo.finishCalls, 1, reason: '照常交卷，由上层显示错误');
   });
 
-  test('断网时批量提交不逐题回查——不然整卷失败会变成两倍的失败请求', () async {
-    final repo = _FakePracticeRepository(submitFails: true);
+  test('断网时批量提交只发一次，也不逐题回查', () async {
+    final repo = _FakePracticeRepository(bulkFails: true);
+    final runner = _runner(
+      repo,
+      status: 'active',
+      mode: PracticeMode.batch,
+      itemCount: 2,
+    );
+    runner.setDraft(const ChoiceAnswer(['A']));
+    runner.jumpTo(1);
+    runner.setDraft(const ChoiceAnswer(['A']));
+
+    // 整批失败会抛给交卷流程提示；这里只关心请求次数
+    await expectLater(runner.submitAll(), throwsA(isA<NetworkException>()));
+
+    expect(repo.bulkCalls, 1, reason: '整卷一次 RPC');
+    expect(repo.submitCalls, 0, reason: '不再逐题重发');
+    expect(repo.fetchCalls, 0, reason: '断网时回查也查不通，只会把失败请求翻倍');
+  });
+
+  test('老服务端没有批量 RPC（PGRST202）：退回逐题串行', () async {
+    final repo = _FakePracticeRepository(bulkUnavailable: true);
     final runner = _runner(
       repo,
       status: 'active',
@@ -85,8 +105,8 @@ void main() {
 
     await runner.submitAll();
 
-    expect(repo.submitCalls, 2, reason: '两道题都要试着交（单题失败不中断整卷）');
-    expect(repo.fetchCalls, 0, reason: '断网时回查也查不通，只会把失败请求翻倍');
+    expect(repo.bulkCalls, 1, reason: '先试一次批量');
+    expect(repo.submitCalls, 2, reason: '服务端没有这个函数时逐题兜底');
   });
 
   testWidgets('练习页打开一场已交卷的练习：显示结束态，题目一个字都不露', (tester) async {
@@ -97,7 +117,7 @@ void main() {
     expect(find.text('查看成绩'), findsOneWidget);
     // 题面与作答控件都不该在：能答就等于白答
     expect(find.text('第 1 题'), findsNothing);
-    expect(find.text('检查'), findsNothing);
+    expect(find.text('作答'), findsNothing);
     expect(find.text('交卷'), findsNothing);
   });
 
@@ -175,6 +195,15 @@ Future<void> _pumpStage(
           ChangeNotifierProvider<PracticePrefsStore>.value(
             value: PracticePrefsStore(),
           ),
+          // 底部条的收藏与评论按钮（评论按钮会拉一次计数，失败静默）
+          ChangeNotifierProvider<FavoriteStore>.value(
+            value: FavoriteStore(
+              FavoriteRepository(_FakePracticeRepository._client),
+            ),
+          ),
+          Provider<QuestionCommentRepository>.value(
+            value: QuestionCommentRepository(_FakePracticeRepository._client),
+          ),
         ],
         // 交卷成功会 pushReplacement 去结果页，没有路由树会直接抛
         child: router
@@ -232,8 +261,11 @@ PracticeSessionSnapshot _snapshot({
 
 /// 可控的练习仓储：本测试只用到会话读取、单题提交与交卷三处。
 class _FakePracticeRepository extends PracticeRepository {
-  _FakePracticeRepository({this.fetchFails = false, this.submitFails = false})
-    : super(_client);
+  _FakePracticeRepository({
+    this.fetchFails = false,
+    this.bulkFails = false,
+    this.bulkUnavailable = false,
+  }) : super(_client);
 
   // autoRefreshToken 必须关掉：它起的是周期定时器，flutter_test 会因为
   // 「widget 树销毁后仍有 pending timer」判失败（与 auth_pages_test 同一个坑）。
@@ -249,14 +281,18 @@ class _FakePracticeRepository extends PracticeRepository {
   /// 回查直接失败（模拟断网）。
   final bool fetchFails;
 
-  /// 单题提交直接失败（模拟断网）。
-  final bool submitFails;
+  /// 批量提交直接失败（模拟断网）。
+  final bool bulkFails;
+
+  /// 批量 RPC 不存在（模拟老服务端，PGRST202）。
+  final bool bulkUnavailable;
 
   /// 非空时交卷请求会卡在这里，直到测试放行——用来观察"在途"那一刻的界面。
   Completer<void>? finishGate;
 
   int fetchCalls = 0;
   int submitCalls = 0;
+  int bulkCalls = 0;
   int finishCalls = 0;
 
   @override
@@ -275,8 +311,23 @@ class _FakePracticeRepository extends PracticeRepository {
     bool? selfMastered,
   }) async {
     submitCalls++;
-    if (submitFails) throw const NetworkException();
     return const SubmitResult(isCorrect: true);
+  }
+
+  @override
+  Future<BulkSubmitOutcome?> submitAnswersBulk({
+    required String sessionId,
+    required List<PendingPracticeAnswer> answers,
+  }) async {
+    bulkCalls++;
+    if (bulkFails) throw const NetworkException();
+    if (bulkUnavailable) return null;
+    return BulkSubmitOutcome(
+      results: {
+        for (final a in answers) a.questionId: const SubmitResult(isCorrect: true),
+      },
+      errors: const {},
+    );
   }
 
   @override

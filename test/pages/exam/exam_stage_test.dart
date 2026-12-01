@@ -8,6 +8,7 @@
 // 用 ExamRunner 直接驱动舞台，不经过路由：舞台的跳转只在交卷/退出时发生，
 // 渲染路径与路由无关。
 
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +43,8 @@ void main() {
     expect(find.text('下一题'), findsOneWidget);
     expect(find.text('交卷'), findsOneWidget);
     expect(find.textContaining('还有 3 道题没作答'), findsOneWidget);
+    expect(find.byTooltip('上一题'), findsOneWidget);
+    expect(find.byTooltip('下一题'), findsOneWidget);
 
     // 窄屏没有常驻答题卡（只有顶栏那个入口）
     expect(find.text('答题卡'), findsNothing);
@@ -111,6 +114,40 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('F5/F4 翻题；末题 F5 不交卷；Enter 无副作用', (tester) async {
+    final runner = await _pump(tester, const Size(1280, 800), now: now);
+
+    await _press(tester, LogicalKeyboardKey.f5);
+    expect(runner.index, 1);
+
+    await _press(tester, LogicalKeyboardKey.f5);
+    expect(runner.index, 2);
+
+    await _press(tester, LogicalKeyboardKey.f5);
+    expect(runner.index, 2, reason: '末题 F5 不映射成交卷');
+    expect(find.text('确认交卷？'), findsNothing);
+
+    await _press(tester, LogicalKeyboardKey.f4);
+    expect(runner.index, 1);
+
+    await _press(tester, LogicalKeyboardKey.f4);
+    expect(runner.index, 0);
+
+    await _press(tester, LogicalKeyboardKey.f4);
+    expect(runner.index, 0, reason: '首题 F4 不动');
+
+    await _press(tester, LogicalKeyboardKey.enter);
+    expect(runner.index, 0, reason: '考试页不映射 Enter');
+    expect(find.text('确认交卷？'), findsNothing);
+  });
+}
+
+Future<void> _press(WidgetTester tester, LogicalKeyboardKey key) async {
+  await tester.sendKeyEvent(key);
+  // 让 220ms 的翻页动画走完；考试页有秒级倒计时，不能用 pumpAndSettle。
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 Future<ExamRunner> _pump(

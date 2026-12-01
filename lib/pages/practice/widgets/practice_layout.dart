@@ -1,9 +1,10 @@
-// 练习页的版式：顶栏 + 答题区 + 底部操作区 + 答题卡。
+// 练习页的版式：顶栏 + 左右滑动的答题区 + 底部操作区 + 答题卡。
 //
 // 从 PracticeStage 里抽出来，两者分工是：
-//   · 本文件只管"东西摆在哪"——宽屏把答题卡常驻在右侧，窄屏收进顶栏按钮；
+//   · 本文件只管"东西摆在哪"——宽屏把答题卡常驻在右侧，窄屏收进底部操作区；
 //   · PracticeStage 管"什么时候发生什么"（自动判题、交卷、退出）。
-// 抽出来的直接原因是单文件行数（AGENTS.md 第三条），顺带让版式能单独读懂。
+//
+// 2026-11-30 起答题区是 SyncedPageView：左右滑动翻题，runner.index 是唯一事实来源。
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,8 +43,6 @@ class PracticeLayout extends StatelessWidget {
   const PracticeLayout({
     super.key,
     required this.runner,
-    required this.graded,
-    required this.instant,
     required this.checking,
     required this.finishing,
     required this.onAnswerChanged,
@@ -51,12 +50,9 @@ class PracticeLayout extends StatelessWidget {
     required this.onCheck,
     required this.onContinue,
     required this.onFinish,
-    this.onOpenSettings,
   });
 
   final PracticeRunner runner;
-  final bool graded;
-  final bool instant;
   final bool checking;
 
   /// 交卷在途（按钮转圈并挡住重复点击，见 PracticeStage._finishing）。
@@ -67,38 +63,45 @@ class PracticeLayout extends StatelessWidget {
   final VoidCallback onContinue;
   final VoidCallback onFinish;
 
-  /// 打开练习设置（练题音效）；不传则顶栏不出现设置入口。
-  final VoidCallback? onOpenSettings;
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 宽屏：答题卡常驻右侧；窄屏：顶栏一个按钮开弹层
+        // 宽屏：答题卡常驻右侧；窄屏：底部操作区一个按钮开弹层
         final wide = constraints.maxWidth >= kWideBreakpoint;
+        final openAnswerSheet = wide
+            ? null
+            : () => _openAnswerSheet(context, runner);
 
         final column = Column(
           children: [
             PracticeTopBar(
               // 「已做/总数」，**不是当前题号**：学生能从答题卡跳着做，
               // 显示题号会出现"第 3 题 / 共 20"却又做了 8 道这种自相矛盾的读数
-              //（用户 2026-10-13 反馈）。进度条本来就是按已答数画的，这里对齐它。
               answered: runner.answeredCount,
               total: runner.total,
               progress: runner.progress,
               runner: runner,
               onExit: onExit,
-              onOpenSettings: onOpenSettings,
-              onOpenAnswerSheet: wide
-                  ? null
-                  : () => _openAnswerSheet(context, runner),
             ),
             Expanded(
-              child: PracticeQuestionArea(
-                runner: runner,
-                graded: graded,
-                instant: instant,
-                onAnswerChanged: onAnswerChanged,
+              child: SyncedPageView(
+                index: runner.index,
+                itemCount: runner.total,
+                onPageChanged: runner.jumpTo,
+                // 停稳后收起软键盘；只收文本输入框的焦点，别把页面的
+                // FocusScope 一并 unfocus（那会让快捷键失效）。
+                onSettled: unfocusTextInput,
+                itemBuilder: (context, index) => IgnorePointer(
+                  // 动画过渡期间两页同时可见；只有当前题可交互，
+                  // 否则手指在旧页上的点击会改到"现在这题"。
+                  ignoring: index != runner.index,
+                  child: PracticeQuestionArea(
+                    runner: runner,
+                    index: index,
+                    onAnswerChanged: onAnswerChanged,
+                  ),
+                ),
               ),
             ),
             // 底部操作区的四种形态由 PracticeBottomBar 内部选择
@@ -109,6 +112,7 @@ class PracticeLayout extends StatelessWidget {
               onCheck: onCheck,
               onContinue: onContinue,
               onFinish: onFinish,
+              onOpenAnswerSheet: openAnswerSheet,
             ),
           ],
         );

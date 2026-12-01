@@ -48,14 +48,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('底部有快捷键图例（F4/F5/Enter）', (tester) async {
+    await _pump(tester, (_) {}, height: 1400);
+
+    expect(find.text('键盘快捷键'), findsOneWidget);
+    expect(find.text('F4'), findsOneWidget);
+    expect(find.text('F5'), findsOneWidget);
+    expect(find.text('Enter'), findsOneWidget);
+    expect(find.text('作答 / 继续'), findsOneWidget);
+  });
+
   testWidgets('格子是圆角矩形（12），不是圆', (tester) async {
     await _pump(tester, (_) {});
 
     // 第 1 格最外层的那个 Container 就是带底色的格子本体
     final container = tester.widget<Container>(
-      find
-          .ancestor(of: find.text('1'), matching: find.byType(Container))
-          .first,
+      find.ancestor(of: find.text('1'), matching: find.byType(Container)).first,
     );
     final decoration = container.decoration! as BoxDecoration;
     final shape = decoration.borderRadius! as BorderRadius;
@@ -72,8 +80,9 @@ Future<void> _pump(
   WidgetTester tester,
   ValueChanged<int> onJump, {
   double width = 390,
+  double height = 844,
 }) async {
-  tester.view.physicalSize = Size(width, 844);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -93,7 +102,9 @@ Future<void> _pump(
       designSize: const Size(390, 844),
       builder: (context, _) => MaterialApp(
         theme: AppTheme.light(),
-        home: Scaffold(body: AnswerSheet(runner: runner, onJump: onJump)),
+        home: Scaffold(
+          body: AnswerSheet(runner: runner, onJump: onJump),
+        ),
       ),
     ),
   );

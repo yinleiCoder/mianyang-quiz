@@ -7,6 +7,8 @@
 import 'package:mianyang_quiz/utils/utils.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'practice_bulk_queries.dart';
+import 'practice_history_queries.dart';
 import 'practice_reason_queries.dart';
 import 'practice_progress_queries.dart';
 
@@ -138,6 +140,19 @@ class PracticeRepository {
     }
   }
 
+  /// 批量交卷（0158，实现见 practice_bulk_queries.dart）。
+  ///
+  /// 一次 RPC 提交整卷；返回 null = 服务端还没落 0158（PGRST202/42883），
+  /// 调用方应退回 [submitAnswer] 逐题串行。
+  Future<BulkSubmitOutcome?> submitAnswersBulk({
+    required String sessionId,
+    required List<PendingPracticeAnswer> answers,
+  }) => submitPracticeAnswersBulk(
+    _client,
+    sessionId: sessionId,
+    answers: answers,
+  );
+
   /// 交卷结算。返回的 accuracy 分母是**总题数**（含未作答），
   /// 与看板的「已答数」口径不同——那是服务端的定义，客户端照实展示，不要换算。
   /// [durationMs] 传 null 时由服务端按 started_at 推算整卷用时。
@@ -173,27 +188,9 @@ class PracticeRepository {
     }
   }
 
-  /// 练习记录列表。
-  ///
-  /// 走 PostgREST 直查而不是 RPC——服务端没有为"历史列表"提供函数，
-  /// 而 practice_sessions 对本人有 SELECT 策略（RLS 自动限定为本人数据，
-  /// 不必也不该再手工加 user_id 过滤；手工加反而会在将来换策略时出错）。
+  /// 练习记录列表（实现与口径见 practice_history_queries.dart）。
   Future<List<PracticeSessionRecord>> fetchHistory({
     int limit = 20,
     int offset = 0,
-  }) async {
-    try {
-      final rows = await _client
-          .from('practice_sessions')
-          .select(
-            'id, source, status, started_at, submitted_at, duration_ms, '
-            'total_count, answered_count, correct_count, scored',
-          )
-          .order('started_at', ascending: false)
-          .range(offset, offset + limit - 1);
-      return rows.map(PracticeSessionRecord.fromJson).toList();
-    } catch (error) {
-      throw mapError(error);
-    }
-  }
+  }) => fetchPracticeHistory(_client, limit: limit, offset: offset);
 }

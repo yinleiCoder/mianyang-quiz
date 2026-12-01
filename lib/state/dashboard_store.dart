@@ -61,7 +61,12 @@ class DashboardStore extends ChangeNotifier {
   /// 会改数据的入口（交卷、放弃、开始新一轮）要传 `force: true`。
   Future<void> refresh({bool silent = false, bool force = false}) {
     final pending = _inFlight;
-    if (pending != null) return pending;
+    if (pending != null) {
+      if (!force) return pending;
+      // 强制刷新（交卷/开始练习之后）不能被一个更早的普通请求吞掉：
+      // 等它在途的请求结束，再发一次新的，否则刚交完卷回来看到的还是旧数字。
+      return pending.then((_) => refresh(silent: silent, force: true));
+    }
     final fetchedAt = _fetchedAt;
     if (!force &&
         fetchedAt != null &&

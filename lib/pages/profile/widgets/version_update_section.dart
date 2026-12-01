@@ -10,7 +10,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/values/values.dart';
-import 'package:mianyang_quiz/pages/profile/widgets/profile_entry_tile.dart';
+import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/profile/widgets/version_update_sheet.dart';
 import 'package:provider/provider.dart';
 
@@ -27,7 +27,8 @@ class VersionUpdateTile extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ProfileEntryTile(
+        EntryTile(
+          carded: false,
           icon: Icons.system_update_alt_rounded,
           label: '版本更新',
           subtitle: hasUpdate

@@ -36,8 +36,10 @@ class QuestionRepository {
   /// questions ↔ question_versions 是双外键，不带会让 PostgREST 返回 300。
   static const _versionColumns =
       'id, question_id, version_no, qtype, difficulty, content, published_at, '
+      // 标签与学校名随主查询一起回来：省掉每次翻页的两条补齐查询（见 QuestionEnricher）
+      'version_tags(tag_name), '
       'question:questions!question_versions_question_id_fkey!inner('
-      'id, school_id, course_node_id, state)';
+      'id, school_id, course_node_id, state, school:schools(name))';
 
   /// 分页查询已入库题目。[page] 从 1 开始。
   Future<QuestionPage> listQuestions({
@@ -128,9 +130,10 @@ class QuestionRepository {
       final row = await _client
           .from('questions')
           .select(
-            'id, school_id, course_node_id, state, '
+            'id, school_id, course_node_id, state, school:schools(name), '
             'version:question_versions!fk_questions_current_version!inner('
-            'id, version_no, qtype, difficulty, content, published_at, status, created_by)',
+            'id, version_no, qtype, difficulty, content, published_at, status, created_by, '
+            'version_tags(tag_name))',
           )
           .eq('id', questionId)
           .eq('state', 'live')
@@ -139,7 +142,10 @@ class QuestionRepository {
       if (row == null) return null;
 
       final version = Map<String, dynamic>.from(row['version'] as Map);
-      // 摊成列表查询的形状后复用同一套装配，避免详情与列表的补齐口径漂移
+      // 署名与装配并行：署名是一次额外的 RPC，等装配完再发就多叠一个往返。
+      final creditsFuture = _credits(version);
+      // 摊成列表查询的形状后复用同一套装配，避免详情与列表的补齐口径漂移。
+      // version_tags 从内嵌的 version 里提到顶层（列表查询的形状）。
       final brief = (await QuestionEnricher(_client).enrich([
         {
           'id': version['id'],
@@ -149,6 +155,7 @@ class QuestionRepository {
           'difficulty': version['difficulty'],
           'content': version['content'],
           'published_at': version['published_at'],
+          'version_tags': version['version_tags'],
           'question': row,
         },
       ], nodes: nodes)).single;
@@ -158,7 +165,7 @@ class QuestionRepository {
         content: QuestionContent.fromJson(
           Map<String, dynamic>.from(version['content'] as Map? ?? const {}),
         ),
-        credits: await _credits(version),
+        credits: await creditsFuture,
       );
     } catch (error) {
       throw mapError(error);

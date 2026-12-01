@@ -69,10 +69,14 @@ class _BankPageState extends State<BankPage> {
   }
 
   Future<void> _bootstrap() async {
-    final ref = await _loader.loadReference();
-    if (!mounted) return;
-    setState(() => _ref = ref);
+    // 参考数据只服务筛选；第一页题不必等它（节点树走 SubjectRepository 的缓存）。
+    unawaited(_loadReference().catchError((Object _) {}));
     await _load();
+  }
+
+  Future<void> _loadReference() async {
+    final ref = await _loader.loadReference();
+    if (mounted) setState(() => _ref = ref);
   }
 
   Future<QuestionPage> _fetchPage() => _loader.fetchPage(
@@ -136,6 +140,8 @@ class _BankPageState extends State<BankPage> {
   }
 
   void _goToPage(int page) {
+    // 输入框可能给出与当前页相同的页码：不重复取数
+    if (page < 1 || page == _page) return;
     setState(() => _page = page);
     _load();
   }

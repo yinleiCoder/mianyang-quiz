@@ -1,7 +1,7 @@
-// 练习方式：子模式、题量、是否打乱选项。
+// 练习方式：子模式 + 题量。
 //
-// 三项都是"一次设定、整轮生效"的偏好，所以用紧凑的单卡布局，
-// 不铺开成大表单——用户的注意力应该花在选题上，不是调参数。
+// 2026-11-30：打乱选项 / 练题音效 / 答对后自动跳转三项移入设置页，
+// 这里只保留"这一次怎么练"的东西——用户选条件的注意力不该被偏好开关分走。
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,30 +15,14 @@ class ComposeOptions extends StatelessWidget {
     super.key,
     required this.mode,
     required this.limit,
-    required this.shuffle,
-    required this.sound,
-    required this.autoAdvance,
     required this.onModeChanged,
     required this.onLimitChanged,
-    required this.onShuffleChanged,
-    required this.onSoundChanged,
-    required this.onAutoAdvanceChanged,
   });
 
   final PracticeMode mode;
   final int limit;
-  final bool shuffle;
-
-  /// 练题音效开关（存在本地偏好里，跨会话记住）。
-  final bool sound;
-
-  /// 答对后是否自动跳下一题（只影响即时练习；也存在本地偏好里，默认开）。
-  final bool autoAdvance;
   final ValueChanged<PracticeMode> onModeChanged;
   final ValueChanged<int> onLimitChanged;
-  final ValueChanged<bool> onShuffleChanged;
-  final ValueChanged<bool> onSoundChanged;
-  final ValueChanged<bool> onAutoAdvanceChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -60,53 +44,6 @@ class ComposeOptions extends StatelessWidget {
           ],
           Divider(height: AppMetrics.gapXl * 2, color: theme.colorScheme.outlineVariant),
           LimitSlider(limit: limit, onChanged: onLimitChanged),
-          const SizedBox(height: AppMetrics.gapMd),
-          // ListTile 的水波纹画在最近的 Material 上，而卡片是个带底色的 DecoratedBox，
-          // 中间没有 Material 时框架会断言 "ListTile background color or ink splashes
-          // may be invisible"（debug 下这里会变成红框）。垫一层透明 Material 即可。
-          Material(
-            type: MaterialType.transparency,
-            child: Column(
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: shuffle,
-                  onChanged: onShuffleChanged,
-                  title: const Text('打乱选项顺序'),
-                  subtitle: Text(
-                    '同一道题反复练时，记住「A 是对的」没有意义',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: sound,
-                  onChanged: onSoundChanged,
-                  title: const Text('练题音效'),
-                  subtitle: Text(
-                    '答对、答错各有一记提示音（开关记在这台设备上）',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: autoAdvance,
-                  onChanged: onAutoAdvanceChanged,
-                  title: const Text('答对后自动跳转'),
-                  subtitle: Text(
-                    '即时练习答对后 1 秒进入下一题；关掉就停在本题看解析',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );

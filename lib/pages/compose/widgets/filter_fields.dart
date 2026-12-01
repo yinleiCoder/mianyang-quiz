@@ -14,7 +14,6 @@ import 'package:mianyang_quiz/utils/utils.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
-import 'package:mianyang_quiz/pages/compose/widgets/node_tag_fields.dart';
 import 'package:provider/provider.dart';
 
 /// 参考数据（科目树与标签）的加载结果，两处下拉共用。

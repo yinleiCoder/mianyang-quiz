@@ -26,8 +26,18 @@ class NavDestination {
 /// 窄屏进 AI 答疑改走首页的快捷入口（home_actions）；宽屏侧栏照旧是全部五项。
 const List<int> kBottomNavBranches = [0, 1, 3, 4];
 
+/// 错题本分支号。徽章按分支号判断，避免在导航组件里写裸数字。
+const int kWrongBookBranch = 3;
+
+/// 「我的」分支号（版本更新红点挂在这里）。
+const int kProfileBranch = 4;
+
 const List<NavDestination> kNavDestinations = [
-  NavDestination(label: '首页', icon: Icons.home_outlined, activeIcon: Icons.home),
+  NavDestination(
+    label: '首页',
+    icon: Icons.home_outlined,
+    activeIcon: Icons.home,
+  ),
   // 题库用「摊开的书」而不是 menu_book：menu_book 在 22px 下是一整块实心黑，
   // 旁边 home/person 都是细描边，四个图标摆一起时它明显偏重。
   // auto_stories 线宽与另外三个一致，选中态的实心版本反差也够。

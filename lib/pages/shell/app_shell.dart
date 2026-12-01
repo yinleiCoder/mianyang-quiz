@@ -29,18 +29,30 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/router/router.dart';
+import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/shell/widgets/app_bottom_nav.dart';
 import 'package:mianyang_quiz/pages/shell/widgets/clipboard_link_listener.dart';
-import 'package:mianyang_quiz/pages/shell/widgets/daily_checkin_tracker.dart';
+import 'package:mianyang_quiz/pages/shell/widgets/shell_shortcuts.dart';
 import 'package:mianyang_quiz/pages/shell/widgets/update_checker.dart';
 import 'package:mianyang_quiz/pages/shell/widgets/app_side_nav.dart';
 
 class AppShell extends StatelessWidget {
-  const AppShell({super.key, required this.navigationShell});
+  const AppShell({
+    super.key,
+    required this.navigationShell,
+    this.wrongCount = 0,
+    this.hasUpdate = false,
+  });
 
   /// go_router 注入的分支导航器。**它的位置必须跨断点保持不变**——见文件头说明。
   final StatefulNavigationShell navigationShell;
+
+  /// 「错题本」导航徽章的错题数（由 BadgedAppShell 从 DashboardStore 读取）。
+  final int wrongCount;
+
+  /// 「我的」导航的新版本红点（由 BadgedAppShell 从 UpdateStore 读取）。
+  final bool hasUpdate;
 
   @override
   Widget build(BuildContext context) {
@@ -58,11 +70,13 @@ class AppShell extends StatelessWidget {
           );
         }
 
-        // 三件与页面无关的"全局动作"都挂在外壳上（登录后的所有页面都在它们下面）：
-        //   · 进入软件即打卡（云端，迁移 0107）；
+        // 两件与页面无关的"全局动作"都挂在外壳上（登录后的所有页面都在它们下面）：
         //   · 剪贴板识别：回到前台时读一次，认出题目分享链接就问要不要打开；
         //   · 检查更新：冷启动后查一次 OSS 的版本清单，有新版本弹一次。
-        return DailyCheckinTracker(
+        // 打卡不再挂在这里：2026-11-30 起改为完成练习后由结果页弹窗签到。
+        return ShellShortcuts(
+          onStartPractice: () => safePush(context, AppRoutes.composePath),
+          onTakeExam: () => safePush(context, AppRoutes.examsPath),
           child: UpdateChecker(
             child: ClipboardLinkListener(
               child: Scaffold(
@@ -74,6 +88,8 @@ class AppShell extends StatelessWidget {
                       AppSideNav(
                         currentIndex: navigationShell.currentIndex,
                         onSelect: select,
+                        wrongCount: wrongCount,
+                        hasUpdate: hasUpdate,
                       )
                     else
                       const SizedBox.shrink(),
@@ -87,6 +103,8 @@ class AppShell extends StatelessWidget {
                         onSelect: select,
                         onStartPractice: () =>
                             safePush(context, AppRoutes.composePath),
+                        wrongCount: wrongCount,
+                        hasUpdate: hasUpdate,
                       ),
                 // 开始练习：窄屏下是**标准的 docked FAB**（用户 2026-10-13 定的形态），
                 // 坐在底栏中间留出的空位里（见 AppBottomNav 的 _practiceSlot）。
@@ -96,7 +114,10 @@ class AppShell extends StatelessWidget {
                     : FloatingActionButton(
                         onPressed: () =>
                             safePush(context, AppRoutes.composePath),
-                        tooltip: '开始练习',
+                        tooltip: AppShortcuts.withHint(
+                          '开始练习',
+                          AppShortcuts.startPracticeHint,
+                        ),
                         child: const Icon(Icons.play_arrow_rounded),
                       ),
                 floatingActionButtonLocation:

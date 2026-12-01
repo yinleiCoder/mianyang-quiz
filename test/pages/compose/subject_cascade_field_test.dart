@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
-import 'package:mianyang_quiz/pages/compose/widgets/subject_cascade_field.dart';
+import 'package:mianyang_quiz/widgets/widgets.dart';
 
 void main() {
   testWidgets('没选科目时只有一级下拉（下面两级不出现）', (tester) async {

@@ -1,6 +1,7 @@
 // 学生自己的学习画像卡片：雷达图 + 画像标签 + 一句总结 + 六轴数值。
 //
-// 只给自己看：不显示班级排名/同学对比，不提供公开分享入口。
+// 2026-11-30 起同班同学也能看到彼此的画像（详情页的「班级」对比），
+// 所以副标题不再写「只对自己可见」；同学对比用 learning_profile_compare.dart。
 // persona/summary 来自 utils/profile_persona.dart（与网页端镜像）。
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,9 +14,12 @@ import 'package:mianyang_quiz/widgets/learning_profile_radar.dart';
 import 'package:mianyang_quiz/widgets/learning_profile_stat.dart';
 
 class LearningProfileView extends StatelessWidget {
-  const LearningProfileView({super.key, required this.profile});
+  const LearningProfileView({super.key, required this.profile, this.action});
 
   final LearningProfile profile;
+
+  /// 卡片右下角的可选动作（首页传「查看详情」；详情页不传）。
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +40,9 @@ class LearningProfileView extends StatelessWidget {
     final accuracy = profile.axisOf('accuracy');
     final mastery = profile.axisOf('mastery');
     final activeDays = effort?.raw['active_days_28'];
+    // 掌握力的窗口服务端写在 raw 里（当前 365 天）；读不到时退回 365。
+    final masteryWindow = mastery?.raw['window_days'];
+    final masteryDays = masteryWindow is num ? masteryWindow.toInt() : 365;
 
     return DuoCard(
       child: Column(
@@ -62,7 +69,10 @@ class LearningProfileView extends StatelessWidget {
           ),
           SizedBox(height: AppMetrics.gapXs.r),
           Text(
-            '只对自己可见 · 数据窗口 ${profile.windowDays} 天',
+            // 六轴的窗口并不相同：掌握力 365 天，勤奋/进步 28 天，其余才是 90 天。
+            // 以前只写「数据窗口 90 天」，会让用户拿 90 天的准确率去解释 365 天的掌握力。
+            '本班同学可见 · 掌握力 $masteryDays 天，'
+            '其余 ${profile.windowDays} 天（勤奋/进步 28 天）',
             style: muted,
           ),
           if (canDraw) ...[
@@ -93,7 +103,11 @@ class LearningProfileView extends StatelessWidget {
                   ),
                   SizedBox(height: AppMetrics.gapXs.r),
                   Text(
-                    '再完成一些练习（每题至少 5 份已判分作答、连续 5 天活跃），就能画出完整六轴。',
+                    // 门槛是各轴独立的（见 learning_profile_methodology.dart），
+                    // 旧文案「每题至少 5 份已判分作答、连续 5 天活跃」写错了。
+                    '再完成一些练习，让至少 5 个维度达到样本门槛'
+                    '（准确率需 90 天内 20 次作答、知识面需 3 个知识点、'
+                    '稳定性需 5 个活跃日等），就能画出完整六轴。',
                     style: muted,
                   ),
                 ],
@@ -118,14 +132,17 @@ class LearningProfileView extends StatelessWidget {
             children: [
               Expanded(
                 child: LearningProfileStat(
-                  label: '练习天数（28 天）',
+                  // 2026-11-30 起是「练习日 ∪ 签到日」，不只是练习天数（0155）。
+                  label: '活跃天数（28 天）',
                   value: activeDays is num ? '${activeDays.toInt()} 天' : '—',
                 ),
               ),
               SizedBox(width: AppMetrics.gapSm.r),
               Expanded(
                 child: LearningProfileStat(
-                  label: '准确率',
+                  // 带上窗口：首页那格「正确率」是累计口径（含人工判分），
+                  // 与这里的 90 天自动判分口径可能不同，不标出来会被当成数据错误。
+                  label: '准确率（90 天）',
                   value: _scoreText(accuracy?.score, '%'),
                 ),
               ),
@@ -143,6 +160,10 @@ class LearningProfileView extends StatelessWidget {
           if (profile.caveats.isNotEmpty) ...[
             SizedBox(height: AppMetrics.gapSm.r),
             Text(profile.caveats.join('；'), style: muted),
+          ],
+          if (action != null) ...[
+            SizedBox(height: AppMetrics.gapSm.r),
+            Align(alignment: Alignment.centerRight, child: action!),
           ],
         ],
       ),

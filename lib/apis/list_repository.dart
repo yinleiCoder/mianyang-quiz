@@ -46,6 +46,20 @@ class ListRepository {
     }
   }
 
+  /// 错题详情：题干/选项/解析/标准答案 + 当时那份错答。
+  /// 题目已下线时服务端会退回当前版本或返回 found=false，调用方按空态处理。
+  Future<WrongQuestionDetail> fetchWrongQuestionDetail(String questionId) async {
+    try {
+      final data = await _client.rpc<Map<String, dynamic>>(
+        'my_wrong_question_detail',
+        params: {'p_question_id': questionId},
+      );
+      return WrongQuestionDetail.fromJson(Map<String, dynamic>.from(data));
+    } catch (error) {
+      throw mapError(error);
+    }
+  }
+
   /// 收藏列表：按收藏时间倒序，语义与错题本一致（含占位行，可取消收藏）。
   Future<List<FavoriteQuestion>> fetchFavorites({
     int limit = 20,

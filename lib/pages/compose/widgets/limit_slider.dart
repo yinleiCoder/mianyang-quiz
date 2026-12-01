@@ -6,6 +6,7 @@
 // 抽成独立文件是为了单文件行数（AGENTS.md 第三条），与 source_selector 同一形态：
 // 只认"当前值 + 回调"，不碰 store。
 
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/state/state.dart';
 
@@ -21,35 +22,37 @@ class LimitSlider extends StatelessWidget {
     const min = PracticeDraftStore.minLimit;
     const max = PracticeDraftStore.maxLimit;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    // 题量与滑杆**同一行**（2026-11-30 用户要求）：原来数值单独占一行，
+    // 卡片里就多出一行只有两个字的空白。数值固定一个宽度，拖动时不左右跳。
+    return Row(
       children: [
-        Row(
-          children: [
-            Text('题量', style: theme.textTheme.titleSmall),
-            const Spacer(),
-            Text(
-              '$limit 题',
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
+        Text('题量', style: theme.textTheme.titleSmall),
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              // 一题一档 = 99 个刻痕，画出来轨道像条虚线；隐去刻痕，只留滑块与数值气泡
+              activeTickMarkColor: Colors.transparent,
+              inactiveTickMarkColor: Colors.transparent,
             ),
-          ],
-        ),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            // 一题一档 = 99 个刻痕，画出来轨道像条虚线；隐去刻痕，只留滑块与数值气泡
-            activeTickMarkColor: Colors.transparent,
-            inactiveTickMarkColor: Colors.transparent,
+            child: Slider(
+              // 越界值先夹住：Slider 对 value 超出 min/max 是直接断言失败的
+              value: limit.toDouble().clamp(min.toDouble(), max.toDouble()),
+              min: min.toDouble(),
+              max: max.toDouble(),
+              divisions: max - min,
+              label: '$limit 题',
+              onChanged: (value) => onChanged(value.round()),
+            ),
           ),
-          child: Slider(
-            // 越界值先夹住：Slider 对 value 超出 min/max 是直接断言失败的
-            value: limit.toDouble().clamp(min.toDouble(), max.toDouble()),
-            min: min.toDouble(),
-            max: max.toDouble(),
-            divisions: max - min,
-            label: '$limit 题',
-            onChanged: (value) => onChanged(value.round()),
+        ),
+        SizedBox(
+          width: 52.r,
+          child: Text(
+            '$limit 题',
+            textAlign: TextAlign.end,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
           ),
         ),
       ],

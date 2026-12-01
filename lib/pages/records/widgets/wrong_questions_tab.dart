@@ -1,8 +1,8 @@
-// 错题本 Tab：DataTable 展示 + 排序 + 搜索（迁移 0111）。
+// 错题本 Tab：全宽卡片列表 + 排序 + 搜索（迁移 0111）。
 //
-// 用户口径（2026-10-24）：要能按「最近练习时间」或「累计错误次数」排序，
-// 并且能搜错题。取数/排序/搜索的状态机在 state/wrong_questions_controller.dart，
-// 本文件只负责版式与交互。
+// 2026-11-30 从 DataTable 改为全宽卡片：题干列要占满剩余空间，手机不再横向滚动。
+// 排序仍走服务端（0111），入口从表头改为列表上方的排序条。
+// 用户口径（2026-10-24）：要能按「最近练习时间」或「累计错误次数」排序，并且能搜错题。
 //
 // 从练习页返回时重拉（RouteAware）：答对的题会从错题本消失，不重拉会停在旧数据上。
 
@@ -17,7 +17,8 @@ import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/records/state/wrong_questions_controller.dart';
 import 'package:mianyang_quiz/pages/records/widgets/tab_action_bar.dart';
-import 'package:mianyang_quiz/pages/records/widgets/wrong_questions_table.dart';
+import 'package:mianyang_quiz/pages/records/widgets/wrong_questions_list.dart';
+import 'package:mianyang_quiz/pages/records/widgets/wrong_sort_bar.dart';
 import 'package:provider/provider.dart';
 
 class WrongQuestionsTab extends StatefulWidget {
@@ -150,13 +151,13 @@ class _WrongQuestionsTabState extends State<WrongQuestionsTab>
                 ),
               ),
             ),
-          WrongQuestionsTable(
+          WrongSortBar(controller: c),
+          SizedBox(height: AppMetrics.gapSm.r),
+          WrongQuestionsList(
             rows: c.rows,
-            sortKey: c.sortKey,
-            ascending: c.ascending,
-            onSort: c.setSort,
-            onOpen: (row) =>
-                context.push(AppRoutes.questionDetailOf(row.questionId)),
+            onOpen: (row) => context.push(
+              AppRoutes.wrongQuestionDetailOf(row.questionId),
+            ),
             onLoadMore: c.loadMore,
             hasMore: c.hasMore,
             loadingMore: c.loadingMore,
@@ -170,6 +171,7 @@ class _WrongQuestionsTabState extends State<WrongQuestionsTab>
     final searching = _controller.keyword.isNotEmpty || _search.text.isNotEmpty;
     return EmptyState(
       icon: searching ? Icons.search_off_rounded : Icons.fact_check_outlined,
+      illustration: const AppPanda(asset: AppPandas.content, size: 120),
       title: searching ? '没有匹配的错题' : '还没有错题，继续保持',
       message: searching
           ? '换个关键词试试，或者清除搜索看全部错题。'

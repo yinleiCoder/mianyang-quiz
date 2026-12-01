@@ -8,6 +8,8 @@
 // 题目后来被改版或下线都不该影响这次复盘看到的东西。这是服务端 get_practice_session
 // 的语义，客户端只管照用。
 
+import 'dart:async';
+
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/utils/utils.dart';
@@ -35,6 +37,9 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
   /// 这一场题目的全站作答统计（question_id → 作答/答对）。缺项 = 没做过，不是错误。
   Map<String, QuestionAccuracy> _accuracy = const {};
 
+  /// 重试时丢弃上一轮的统计响应。
+  int _loadId = 0;
+
   @override
   void initState() {
     super.initState();
@@ -42,17 +47,16 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
   }
 
   Future<void> _load() async {
+    final loadId = ++_loadId;
     setState(() => _state = const AsyncLoading());
     try {
       final snapshot = await context.read<PracticeRepository>().fetchSession(
         widget.sessionId,
       );
-      final accuracy = await _loadAccuracy(snapshot);
-      if (!mounted) return;
-      setState(() {
-        _state = AsyncData(snapshot);
-        _accuracy = accuracy;
-      });
+      if (!mounted || loadId != _loadId) return;
+      // 先出复盘：全站统计是附加信息，随后补（与题库列表同一口径）。
+      setState(() => _state = AsyncData(snapshot));
+      unawaited(_loadAccuracy(snapshot, loadId));
     } on AppException catch (error) {
       if (!mounted) return;
       setState(() => _state = AsyncFailure(error));
@@ -60,17 +64,21 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
   }
 
   /// 全站错误率是附加信息：取不到就当作"没有统计"，复盘主体照常显示。
-  Future<Map<String, QuestionAccuracy>> _loadAccuracy(
+  Future<void> _loadAccuracy(
     PracticeSessionSnapshot snapshot,
+    int loadId,
   ) async {
     final ids = snapshot.items.map((item) => item.questionId).toList();
-    if (ids.isEmpty) return const {};
+    if (ids.isEmpty) return;
+    Map<String, QuestionAccuracy> accuracy;
     try {
-      return await context.read<ListRepository>().fetchAccuracy(ids);
+      accuracy = await context.read<ListRepository>().fetchAccuracy(ids);
     } catch (_) {
       // 同题库列表：拿不到就退化成"没有统计"，复盘主体照常显示
-      return const {};
+      return;
     }
+    if (!mounted || loadId != _loadId) return;
+    setState(() => _accuracy = accuracy);
   }
 
   @override

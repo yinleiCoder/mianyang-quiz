@@ -130,14 +130,19 @@ export 'duo_card.dart';
 
 界面不能"死板"，但动效也不能是随手撒的特效。三条硬约束：
 
-- **不加依赖。** 一律用框架原语手写（`AnimatedContainer` / `AnimatedSwitcher` /
-  `TweenAnimationBuilder` / `AnimationController`）。`flutter_animate`、`lottie`、
-  `rive` 都**不要加**——它们解决的是"动画写起来快"，而这里的问题从来不是写得慢。
+- **手写优先，但 Lottie 已获准（2026-12-01 用户明确要求）。** 简单动效仍用框架原语
+  （`AnimatedContainer` / `AnimatedSwitcher` / `TweenAnimationBuilder` / `AnimationController`）；
+  设计师给的 Lottie 动画统一走 `widgets/app_lottie.dart`，资源路径只写
+  `values/AppAnimations`，页面里不要直接 `import package:lottie`。
+  `flutter_animate`、`rive` 仍然**不要加**——它们解决的是"动画写起来快"，
+  而这里的问题从来不是写得慢。
 - **不做"减弱动效"开关。** 不读 `MediaQuery.disableAnimations`，动画一律播
-  （用户的取舍，别再提议加回去）。
+  （用户的取舍，别再提议加回去）。测试例外：`test/flutter_test_config.dart` 会把
+  `AppLottie.debugPauseAnimations` 置 true，否则循环 Lottie 会让 `pumpAndSettle` 永不结束。
 - **时长与曲线只从 `values/app_motion.dart` 取。** 同一个动作在两个页面上快慢不同，
   一屏里就显得杂乱；调整体手感 = 改那一个文件。**没有一档超过 350ms**：
   刷题时用户的手是连续的，每慢 100ms 就是一整场练习里几十次可感知的等待。
+  （Lottie 自身时长由设计资源决定，不受这条约束。）
 
 落点：
 
@@ -145,7 +150,9 @@ export 'duo_card.dart';
 |---|---|
 | 列表 / 卡片**第一次出现** | `widgets/fade_slide_in.dart` 的 `FadeSlideIn`（`order` 错开，封顶 6 档） |
 | **换内容**（练习/考试切题、反馈条升起） | `AnimatedSwitcher` / `AnimatedSlide` + `AppMotion` 时长 |
-| **空状态** | `widgets/empty_state.dart` 的中性图标徽章（**不放插画**，见下） |
+| **加载中** | `LoadingState` 的 `等待.json`（`AppLottie`）；按钮/图片/媒体解码里的转圈保留 |
+| **空状态** | `EmptyState` 默认 `没有数据.json`；可传 `illustration` 换熊猫 SVG |
+| **签到/结果页/火苗** | `AppAnimations` 里对应的 Lottie（火苗见 `streak_flame.dart`） |
 
 **长列表只给首屏那几行播入场**（`AppMotion.entranceRows`，见 `paged_list.dart` 与
 `bank/widgets/question_list_view.dart`）。原因：列表行滚出屏幕会被回收、滚回来时重建，
@@ -154,11 +161,24 @@ export 'duo_card.dart';
 
 **不要动**：正在读的正文、考试倒计时的紧迫感、任何会挡在点击前面的东西。
 
-**空状态不放插画**（2026-10-09 起）：原先空状态与登录页挂过一个会漂浮的吉祥物
-（`FloatingArt` + `assets/art/mascot_study.svg`），用户嫌不好看，已整体删除——
-包括 `assets/art/` 目录、`floating_art.dart`、`AppMotion.loop`/`loopCurve`。
-空状态一律用 `EmptyState` 的中性图标徽章（每个页面各自挑一个贴切的图标）。
-**不要加回插画或吉祥物**；确需重做，先确认那不是又一次"用户明确否掉的东西"。
+**空状态 / 插画口径（2026-12-01 用户改口）**：空状态不再用中性图标徽章，
+默认播放 `没有数据.json`，需要贴场景时传 `AppPanda`（`assets/svgs/` 的 12 只熊猫情绪图）。
+这是用户**明确新提的要求**，不是把 2026-10-09 删掉的 `FloatingArt` 浮动吉祥物加回来——
+那套漂浮效果与 `assets/art/` 目录仍然不要重建。新增插画只允许这 12 张，且必须走
+`widgets/app_panda.dart`，不要散写资源路径。
+
+⚠ **熊猫 SVG 不能带 `<style>`/class**：flutter_svg（vector_graphics_compiler）不认
+CSS 选择器，`.st0{fill:#…}` 会被整只丢掉，图形按默认黑色画出来（2026-12-01 签到弹窗
+「纯黑熊猫」就是这个）。资源里已把 fill 内联；换图/从网页端拷回后跑
+`node tool/flatten_svg_css.mjs assets/svgs ../public/panda`，`test/widgets/app_panda_assets_test.dart`
+会挡住回退。
+
+**Windows 无障碍桥：相邻 Tooltip 必须各包一层 `Semantics(container: true)`**。
+否则两颗 Tooltip 的语义节点会被 `absorb()` 并成一个，第二个气泡变成孤儿，
+控制台刷 `Failed to update ui::AXTree … will not be in the tree and is not the new root`
+（flutter/flutter#197194）；该错误在 AXTree 上是 sticky 的，一次之后后续更新也会失败。
+`practice_icon_action.dart` / `question_comment_like_button.dart` 是最早的处理点，
+新增相邻 Tooltip（AppBar 的多颗动作、翻页箭头、宫格里的 tooltip 卡片）照此办理。
 
 ---
 
@@ -326,6 +346,11 @@ widget 测试断言不了"字是不是大得离谱"。
 - `accuracy` 分母不一致：`finish_practice_session` 用总题数，`practice_dashboard` 用已答数。
 - 题库列表查询**必须带外键 hint** `questions!question_versions_question_id_fkey`——
   questions ↔ question_versions 是双外键，不带会 300 崩溃。
+- **「我的」页背景图上传（0156）有一个临时回退**：`profile_background` 用途（≤8MB、
+  `backgrounds/` 前缀）要网页端部署后才存在；部署前线上签名接口回 400「未知的用途类型」，
+  `uploadBackground` 会自动退回 `avatar` 用途（≤5MB、`avatars/` 前缀；0156 的写库函数
+  只校验长度，不校验前缀）。网页端部署后新图自然回到 `backgrounds/`，回退分支可以删。
+  **别把这套回退搬到别的上传场景**——它只是为了让客户端不被网页端发布节奏卡住。
 
 ### 复习资料（0070）
 
@@ -855,19 +880,23 @@ Android 资产的 `url` 指向网页端 `/download/apk` 自动下载页（阿里
 
 ### 应用图标
 
-品牌的唯一源是 `assets/mianyang.svg`；喂给构建的是它渲染出来的 `assets/app_icon.png`
-（1024×1024、透明底、四周留 10% 边距——贴边的图形在 16px 的任务栏上会糊成一团）。
-换图标 = 换这两张图，然后：
+品牌的唯一源是 `docs/软件logo/爱心熊猫.svg`（2026-12-01 起）。它被拷贝成两份：
+Flutter 的 `assets/mianyang.svg` 与网页的 `public/mianyang.svg`（两端逐字节一致）。
+喂给构建的是 `assets/app_icon.png`（1024×1024、**白底圆角**、四周留 10% 边距）——
+白色底板是刻意的：熊猫是黑色描边，透明底在深色任务栏/标签栏上会看不清。
+换图标 = 从网页端仓库根目录跑一次生成脚本，再重建启动器图标：
 
 ```bash
-dart run flutter_launcher_icons    # 重新生成 windows 的 .ico 与 android 五档 mipmap
+node scripts/build-brand-icons.mjs   # 读 public/mianyang.svg，生成 app_icon.png / favicon.ico / icon.svg
+cd mianyang_quiz
+dart run flutter_launcher_icons      # 重新生成 windows 的 .ico 与 android 五档 mipmap
 ```
 
 生成物（`windows\runner\resources\app_icon.ico`、`android\app\src\main\res\mipmap-*\ic_launcher.png`）
-**不要手改**，它们下次生成时会被覆盖。
-SVG → PNG 这一步是**离线**做的（与网页端 favicon 同例，不往仓库塞生成脚本）：
-headless Chrome 打开一个把 `<img>` 撑满的 html 截图即可，
-`--default-background-color=00000000` 保住透明底、`--window-size=1024,1024` 定尺寸。
+**不要手改**，它们下次生成时会被覆盖。网页端 `app/favicon.ico` 与 `app/icon.svg`
+也由同一个脚本生成；改了 SVG 记得浏览器强刷验证 favicon 缓存。
+中文动画文件名（`assets/animations/*.json`）已在 Android/Windows 打包验证过；
+若某天打包工具拒绝，保留源文件并复制 ASCII 别名，只改 `AppAnimations`。
 
 ---
 
@@ -1220,3 +1249,33 @@ FSRS 会在答错后自动缩短。
 首页与「我的 → 学习计划」的原理文案同源在 `lib/values/science_notes.dart`
 （科学抽题 / FSRS / BKT / 遗忘曲线四条）。改抽题口径时**四处一起改**：SQL（0126）、
 文案常量、首页 `science_note.dart`、学习计划 `study_plan_section.dart`。
+
+⚠ **0157 起 practice_plan 的三段配额之和恒 ≤ p_limit**。0126 给新题保底与到期复习
+各自留了 `greatest(1, …)` 下限：题量 = 1 时 new_floor = 1、due_quota = 1，
+union 出来就是 2 道（2026-12-01 用户报「设置 1 题却给 2 题」）。0157 给 due_quota
+多加了一层 `v_limit - new_floor` 的剩余名额夹取；新增/调整任何一段配额时都要夹，
+不要再单独留 `greatest(1, …)`。自检：
+`select jsonb_array_length(practice_plan(<uid>,'all',null,null,null,null,null,null,1,false,'balanced',now())->'items')`
+应为 1（改前是 2）。
+
+---
+
+## 十一、键盘快捷键（2026-12-01）
+
+键位唯一真源是 `lib/values/app_shortcuts.dart`（`SingleActivator` + `*Hint` 文案）：
+按钮 tooltip、界面上的键帽、设置页的快捷键指南都读它；指南的分组内容在
+`lib/values/shortcut_catalog.dart`。**改键位只改这一处**，别在页面里写死键名。
+
+- **练习页 Enter 有两种含义**：可作答时 = 提交，判定后 = 继续/完成。
+  `PageStepShortcuts` 按 `canSubmit / canContinue` 二选一映射（同一个键只能映射一个
+  Intent），两个都不可用时映射禁用 Action，让按键继续冒泡（输入框仍能接住）。
+- **草稿纸**：Esc 关闭 / Ctrl+Z 撤销 / Ctrl+Y 重做 / Delete 清空（`widgets/scratch_shortcuts.dart`）。
+  弹层是 showDialog 推出来的，用 `FocusScope(autofocus: true)` 才能收到键（与答题页同一条坑）。
+- **底栏键帽在宽度不足时必须隐藏**：390/320 的安卓机上，图标 + 三字 + 键帽会把
+  「上一题」压成省略号（`exam_stage_test` 量着文字宽度）。所以窄屏由答题卡底部的
+  快捷键图例兜底，底栏键帽只在宽屏出现（批量/考试 `constraints.maxWidth >= 420`，
+  即时练习的「作答」按钮是 320）。键盘本来也只出现在能拉宽窗口的桌面端。
+- **设置 → 通用 → 键盘快捷键**（`/settings/shortcuts`）：顶部搜索 + 推荐 + 分组。
+  搜索同时匹配动作名、键位（去掉 `+` 再比，`ctrlz` 能找到 Ctrl+Z）与说明。
+- 自检：`test/widgets/page_step_shortcuts_test.dart`、`test/widgets/scratch_board_test.dart`、
+  `test/pages/practice/practice_shortcuts_test.dart`、`test/pages/settings/shortcuts_page_test.dart`。

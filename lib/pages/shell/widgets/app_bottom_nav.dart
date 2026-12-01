@@ -32,6 +32,8 @@ class AppBottomNav extends StatelessWidget {
     required this.currentIndex,
     required this.onSelect,
     required this.onStartPractice,
+    this.wrongCount = 0,
+    this.hasUpdate = false,
   });
 
   /// 当前分支下标（0..4），**不含**中间那个练习键。
@@ -42,6 +44,12 @@ class AppBottomNav extends StatelessWidget {
 
   /// 中间那颗下沉的练习键被按下。
   final VoidCallback onStartPractice;
+
+  /// 「错题本」徽章的错题数；0 不显示。
+  final int wrongCount;
+
+  /// 「我的」是否会显示新版本红点。
+  final bool hasUpdate;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +89,7 @@ class AppBottomNav extends StatelessWidget {
   }
 
   /// 第 [slot] 个位置画什么：中间那格**留空**，让码头在缺口里；其余按分支顺序取。
-  static NavigationDestination _destinationAt(int slot) {
+  NavigationDestination _destinationAt(int slot) {
     if (slot == _practiceSlot) {
       // 空的占位：只是把中间的位置**让出来**给 Scaffold 的 docked FAB
       //（AppShell 里 floatingActionButtonLocation: centerDocked）。
@@ -91,15 +99,41 @@ class AppBottomNav extends StatelessWidget {
         label: '',
       );
     }
-    final destination = kNavDestinations[kBottomNavBranches[_branchIndexOf(slot)]];
+    final branch = kBottomNavBranches[_branchIndexOf(slot)];
+    final destination = kNavDestinations[branch];
+    final wrong = branch == kWrongBookBranch ? wrongCount : 0;
+    final dot = branch == kProfileBranch && hasUpdate;
+    // 数量并进 destination 的 tooltip；徽章本身对读屏排除（见 _badged）
+    final tooltip = wrong > 0
+        ? '${destination.label}（$wrong 道错题）'
+        : (dot ? '${destination.label}（有新版本）' : null);
+    // icon 与 selectedIcon 都要包：只在未选中态加徽章的话，选中后徽章会消失
     return NavigationDestination(
-      icon: Icon(destination.icon),
-      selectedIcon: Icon(destination.activeIcon),
+      icon: _badged(Icon(destination.icon), count: wrong, dot: dot),
+      selectedIcon: _badged(
+        Icon(destination.activeIcon),
+        count: wrong,
+        dot: dot,
+      ),
       label: destination.label,
+      tooltip: tooltip,
     );
   }
 
+  Widget _badged(Widget icon, {required int count, required bool dot}) {
+    // 徽章只做视觉：Badge 的 Text 会生成语义节点，计数从 0 变 N 时动态出现，
+    // 在 Windows 无障碍桥上容易让 AXTree 更新挂着孤儿节点。数量改由 tooltip 承担。
+    if (count > 0) {
+      return ExcludeSemantics(
+        child: Badge.count(count: count, maxCount: 99, child: icon),
+      );
+    }
+    if (dot) {
+      return ExcludeSemantics(child: Badge(smallSize: 8, child: icon));
+    }
+    return icon;
+  }
+
   /// 条上的位置 → kBottomNavBranches 的下标（跳过中间那格 FAB）。
-  static int _branchIndexOf(int slot) =>
-      slot < _practiceSlot ? slot : slot - 1;
+  static int _branchIndexOf(int slot) => slot < _practiceSlot ? slot : slot - 1;
 }

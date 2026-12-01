@@ -13,6 +13,7 @@ import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/state/state.dart';
+import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/practice/state/practice_runner.dart';
 import 'package:mianyang_quiz/pages/practice/widgets/practice_question_area.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -24,6 +25,8 @@ void main() {
     expect(find.text('中国的首都是哪里？'), findsOneWidget);
     expect(find.text('正确答案：'), findsOneWidget);
     expect(find.text('解析'), findsOneWidget);
+    // 2026-12-01：解析标题改成与「单选题」同款的小标签
+    expect(find.widgetWithText(DuoChip, '解析'), findsOneWidget);
     expect(find.text('北京是首都。'), findsOneWidget);
   });
 
@@ -50,7 +53,8 @@ Future<void> _pump(WidgetTester tester, {required bool graded}) async {
         authOptions: const AuthClientOptions(autoRefreshToken: false),
       ),
     ),
-    snapshot: _snapshot,
+    // graded 通过"续练时服务端已有判分记录"来表达：运行时用 record.isCorrect 还原判定。
+    snapshot: _snapshot(graded: graded),
     mode: PracticeMode.instant,
   );
 
@@ -64,8 +68,7 @@ Future<void> _pump(WidgetTester tester, {required bool graded}) async {
         home: Scaffold(
           body: PracticeQuestionArea(
             runner: runner,
-            graded: graded,
-            instant: true,
+            index: 0,
             onAnswerChanged: runner.setDraft,
           ),
         ),
@@ -75,25 +78,35 @@ Future<void> _pump(WidgetTester tester, {required bool graded}) async {
   await tester.pump();
 }
 
-final _snapshot = const PracticeSessionSnapshot(
-  sessionId: 's1',
-  source: 'all',
-  status: 'active',
-  items: [
-    PracticeItem(
-      seq: 1,
-      questionId: 'q1',
-      versionId: 'v1',
-      qtype: 'single_choice',
-      content: QuestionContent(
-        stem: [Block.text(text: '中国的首都是哪里？')],
-        analysis: [Block.text(text: '北京是首都。')],
-        options: [
-          QuestionOption(key: 'A', label: [Block.text(text: '北京')]),
-          QuestionOption(key: 'B', label: [Block.text(text: '上海')]),
-        ],
-        answer: ServerAnswer.choice(keys: ['A']),
-      ),
-    ),
-  ],
-);
+PracticeSessionSnapshot _snapshot({required bool graded}) =>
+    PracticeSessionSnapshot(
+      sessionId: 's1',
+      source: 'all',
+      status: 'active',
+      items: const [
+        PracticeItem(
+          seq: 1,
+          questionId: 'q1',
+          versionId: 'v1',
+          qtype: 'single_choice',
+          content: QuestionContent(
+            stem: [Block.text(text: '中国的首都是哪里？')],
+            analysis: [Block.text(text: '北京是首都。')],
+            options: [
+              QuestionOption(key: 'A', label: [Block.text(text: '北京')]),
+              QuestionOption(key: 'B', label: [Block.text(text: '上海')]),
+            ],
+            answer: ServerAnswer.choice(keys: ['A']),
+          ),
+        ),
+      ],
+      answers: graded
+          ? const [
+              PracticeAnswerRecord(
+                questionId: 'q1',
+                answer: {'type': 'choice', 'keys': ['A']},
+                isCorrect: true,
+              ),
+            ]
+          : const [],
+    );

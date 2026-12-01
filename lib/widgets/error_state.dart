@@ -9,8 +9,8 @@
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/values/values.dart';
+import 'package:mianyang_quiz/widgets/app_panda.dart';
 import 'package:mianyang_quiz/widgets/duo_button.dart';
-import 'package:mianyang_quiz/widgets/duo_icon_badge.dart';
 import 'package:mianyang_quiz/widgets/max_width_box.dart';
 
 class ErrorState extends StatelessWidget {
@@ -42,11 +42,8 @@ class ErrorState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const DuoIconBadge(
-                icon: Icons.error_outline_rounded,
-                tone: DuoIconBadgeTone.danger,
-                size: 64,
-              ),
+              // 2026-12-01：错误态也换成安慰熊猫，比一个红色感叹号柔和。
+              AppPanda(asset: AppPandas.comfort, size: 96.r),
               SizedBox(height: AppMetrics.gapLg.r),
               Text(
                 // 默认文案写在这里是刻意的：等 values/strings.dart 落地后

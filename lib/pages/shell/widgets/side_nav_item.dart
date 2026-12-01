@@ -26,6 +26,8 @@ class SideNavItem extends StatefulWidget {
     required this.activeIcon,
     required this.selected,
     required this.onTap,
+    this.badge,
+    this.badgeSemantics,
   });
 
   final String label;
@@ -39,6 +41,13 @@ class SideNavItem extends StatefulWidget {
 
   final bool selected;
   final VoidCallback onTap;
+
+  /// 叠在图标上的徽章构造器（如 Badge.count）。参数是已经画好的 Icon，
+  /// 由调用方决定包计数还是红点；不传则原样画图标。
+  final Widget Function(Widget icon)? badge;
+
+  /// 追加到条目读屏标签后的说明（如「有 7 道错题」「有新版本」）。
+  final String? badgeSemantics;
 
   @override
   State<SideNavItem> createState() => _SideNavItemState();
@@ -62,6 +71,17 @@ class _SideNavItemState extends State<SideNavItem> {
         ? scheme.secondaryContainer
         : (_hovered ? scheme.surfaceContainerHighest : null);
 
+    Widget iconWidget = Icon(
+      widget.selected ? widget.activeIcon : widget.icon,
+      size: 22.r,
+      color: color,
+    );
+    if (widget.badge != null) iconWidget = widget.badge!(iconWidget);
+
+    final semanticsLabel = widget.badgeSemantics == null
+        ? widget.label
+        : '${widget.label}，${widget.badgeSemantics}';
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppMetrics.gapMd,
@@ -70,7 +90,7 @@ class _SideNavItemState extends State<SideNavItem> {
       child: Semantics(
         button: true,
         selected: widget.selected,
-        label: widget.label,
+        label: semanticsLabel,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _hovered = true),
@@ -91,11 +111,7 @@ class _SideNavItemState extends State<SideNavItem> {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    widget.selected ? widget.activeIcon : widget.icon,
-                    size: 22.r,
-                    color: color,
-                  ),
+                  iconWidget,
                   const SizedBox(width: AppMetrics.gapMd),
                   Expanded(
                     child: Text(

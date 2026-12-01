@@ -26,8 +26,8 @@ class ResultBody extends StatelessWidget {
     final scheme = theme.colorScheme;
     final hasWrong = summary.wrong > 0;
 
-    // 交卷那一刻的"落位"：成绩卡先到，按钮组随后跟上。**只是入场**，
-    // 不做数字滚动或庆祝特效——成绩是拿来读的，不是拿来炫的。
+    // 交卷那一刻的"落位"：彩带先落一次，成绩卡随后跟上（2026-12-01 用户要求
+    // 练习结束用 练习结束.json）。彩带只播一次、不循环；仍然不做数字滚动。
     //
     // 不计分的那一轮（课堂讲练 / 顺序练习）**只有两个按钮**，两个都换掉了：
     //   · 「逐题复盘」拉的是服务端那场会话——这一轮压根没往服务端写作答，
@@ -72,6 +72,15 @@ class ResultBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AppMetrics.pagePadding),
       children: [
+        Center(
+          child: AppLottie(
+            key: const ValueKey('lottie-practice-result'),
+            asset: AppAnimations.practiceEnd,
+            height: 120.r,
+            repeat: false,
+          ),
+        ),
+        const SizedBox(height: AppMetrics.gapMd),
         FadeSlideIn(
           child: DuoCard(
             padding: const EdgeInsets.all(AppMetrics.gapXl),

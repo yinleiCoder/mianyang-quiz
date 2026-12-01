@@ -6,7 +6,7 @@
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mianyang_quiz/pages/profile/widgets/appearance_sheet.dart';
+import 'package:mianyang_quiz/pages/settings/widgets/appearance_sheet.dart';
 import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:provider/provider.dart';

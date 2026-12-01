@@ -48,6 +48,10 @@ void main() {
             ChangeNotifierProvider<PracticePrefsStore>.value(
               value: PracticePrefsStore(),
             ),
+            // 评论按钮会拉一次计数（失败静默，不影响本用例）
+            Provider<QuestionCommentRepository>.value(
+              value: QuestionCommentRepository(client),
+            ),
           ],
           child: MaterialApp(
             theme: AppTheme.light(),

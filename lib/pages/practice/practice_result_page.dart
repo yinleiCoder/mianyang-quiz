@@ -15,6 +15,7 @@ import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
+import 'package:mianyang_quiz/pages/practice/widgets/checkin_prompt_dialog.dart';
 import 'package:mianyang_quiz/pages/practice/widgets/result_body.dart';
 import 'package:provider/provider.dart';
 
@@ -43,8 +44,12 @@ class _PracticeResultPageState extends State<PracticeResultPage> {
     }
     // 交卷后看板数字变了，回来时要是新的 —— force 绕过 45 秒保鲜期
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.read<DashboardStore>().refresh(silent: true, force: true);
+      if (!mounted) return;
+      context.read<DashboardStore>().refresh(silent: true, force: true);
+      // 只有"刚交卷"（带 summary）才弹签到；从记录页查看旧成绩不弹。
+      final summary = widget.summary;
+      if (summary != null) {
+        maybeShowCheckinPrompt(context, sessionAnswered: summary.answered);
       }
     });
   }

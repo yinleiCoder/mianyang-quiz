@@ -22,9 +22,13 @@ class ExamTopBar extends StatelessWidget {
     required this.deadline,
     required this.onExit,
     required this.onExpired,
+    required this.itemId,
     this.onOpenAnswerSheet,
     this.clock,
   });
+
+  /// 当前题项 id（paper_items.id）：草稿纸按它保管笔迹（见 ScratchPadButton）。
+  final String itemId;
 
   /// 当前题号，**从 1 开始**（界面不显示 0/20 这种）。
   /// 「已做/总数」里的已做数——不是当前题号（答题卡能跳着做）。
@@ -50,42 +54,69 @@ class ExamTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Row(
-      children: [
-        IconButton(
-          onPressed: onExit,
-          icon: Icon(Icons.close, size: 24.r),
-          color: theme.colorScheme.onSurfaceVariant,
-          tooltip: '退出考试',
-        ),
-        Expanded(
-          child: DuoProgressBar(value: progress),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppMetrics.gapMd),
-          child: Text(
-            '$answered/$total',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w400,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 极窄屏（320）里「已做/总数」、倒计时和三个图标（退出/答题卡/草稿纸）
+        // 放不进同一行。进度条已经表达了完成度，计数在答题卡里也有；
+        // 而倒计时考试里最重要，所以窄屏藏计数、保倒计时。
+        final showCount = constraints.maxWidth >= 360;
+        return Row(
+          children: [
+            // 与答题卡按钮相邻：两颗 Tooltip 各包一层语义容器，避免 Windows
+            // 无障碍桥把它们的节点合并（flutter/flutter#197194）。
+            Semantics(
+              container: true,
+              child: IconButton(
+                onPressed: onExit,
+                icon: Icon(Icons.close, size: 24.r),
+                color: theme.colorScheme.onSurfaceVariant,
+                tooltip: '退出考试',
+              ),
             ),
-          ),
-        ),
-        // 右边留一口气：宽屏时它右边就是答题卡的那条竖分割线（ExamStage 的
-        // VerticalDivider），不留白的话倒计时数字直接贴上去（学生反馈）。
-        // 窄屏时右边是答题卡图标按钮，多这 12 也只是把图标往左挪一点，无害。
-        Padding(
-          padding: const EdgeInsets.only(right: AppMetrics.gapMd),
-          child: ExamTimer(deadline: deadline, onExpired: onExpired, clock: clock),
-        ),
-        if (onOpenAnswerSheet != null)
-          IconButton(
-            onPressed: onOpenAnswerSheet,
-            icon: Icon(Icons.grid_view_rounded, size: 20.r),
-            color: theme.colorScheme.onSurfaceVariant,
-            tooltip: '答题卡',
-          ),
-      ],
+            Expanded(child: DuoProgressBar(value: progress)),
+            if (showCount)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppMetrics.gapMd,
+                ),
+                child: Text(
+                  '$answered/$total',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ),
+            // 右边留一口气：宽屏时它右边就是答题卡的那条竖分割线（ExamStage 的
+            // VerticalDivider），不留白的话倒计时数字直接贴上去（学生反馈）。
+            // 窄屏时右边是答题卡图标按钮，多这 12 也只是把图标往左挪一点，无害。
+            Padding(
+              padding: const EdgeInsets.only(right: AppMetrics.gapMd),
+              child: ExamTimer(
+                deadline: deadline,
+                onExpired: onExpired,
+                clock: clock,
+              ),
+            ),
+            if (onOpenAnswerSheet != null)
+              Semantics(
+                container: true,
+                child: IconButton(
+                  onPressed: onOpenAnswerSheet,
+                  icon: Icon(Icons.grid_view_rounded, size: 20.r),
+                  color: theme.colorScheme.onSurfaceVariant,
+                  tooltip: '答题卡',
+                ),
+              ),
+            // 草稿纸固定在**最右**（答题卡按钮只在窄屏出现，宽屏时笔按钮自然接在计时器后）。
+            // key 必须稳定：宽窄屏切换时答题卡按钮会消失，没有 key 会重建按钮、丢笔迹表。
+            ScratchPadButton(
+              key: const ValueKey('scratch-pad-button'),
+              questionKey: itemId,
+            ),
+          ],
+        );
+      },
     );
   }
 }

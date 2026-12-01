@@ -17,6 +17,9 @@ class QuestionEnricher {
 
   final SupabaseClient _client;
 
+  /// 输入行**必须已经嵌入** `version_tags(tag_name)` 与
+  /// `question:...(... school:schools(name))`（见 question_repository 的查询）。
+  ///
   /// [nodes] 通常由调用方（题库页/组卷页）已经取过并传入，避免每次列表请求都重拉科目树。
   Future<List<QuestionBrief>> enrich(
     List<Map<String, dynamic>> versions, {
@@ -24,33 +27,9 @@ class QuestionEnricher {
   }) async {
     if (versions.isEmpty) return const [];
 
-    final versionIds = versions.map((v) => v['id'] as String).toList();
-    final schoolIds = <String>{};
-    for (final version in versions) {
-      final question = version['question'];
-      if (question is Map && question['school_id'] != null) {
-        schoolIds.add(question['school_id'] as String);
-      }
-    }
-
-    // 三次查询互不依赖，先一起发出再统一等待：串行 await 会把三个网络往返
-    // 叠加进同一次列表加载，页面等的是它们的和而不是最大值。
-    //
-    // 用 Future.wait 而不是 Dart 3 record 的 `.wait`：后者任一失败时抛
-    // ParallelWaitError，会把仓储边界的 mapError 挡在外面 —— 原始的网络/数据库
-    // 异常认不出来，用户看到的从「网络连接失败，请检查网络后重试」退化成
-    // 「操作失败，请稍后重试」。Future.wait 保留原始异常，也会替我们接住其余
-    // future 的错误（逐个 await 则可能在第一个失败后留下无人处理的异步异常）。
-    final results = await Future.wait<Object>([
-      nodes != null
-          ? Future<List<SubjectNode>>.value(nodes)
-          : SubjectRepository(_client).fetchNodes(),
-      _tagsOf(versionIds),
-      _schoolNames(schoolIds),
-    ]);
-    final nodeList = results[0] as List<SubjectNode>;
-    final tagsByVersion = results[1] as Map<String, List<String>>;
-    final schoolNames = results[2] as Map<String, String>;
+    // 标签与学校名随主查询一起回来（PostgREST 内嵌），不再为本页各打一次小查询：
+    // 列表每页从「主查询 + 3 个补齐查询」降到「主查询（+ 缓存的科目树）」。
+    final nodeList = nodes ?? await SubjectRepository(_client).fetchNodes();
     final pathOf = buildNodeIndex(nodeList);
 
     return versions.map((version) {
@@ -58,11 +37,10 @@ class QuestionEnricher {
       final content = QuestionContent.fromJson(
         Map<String, dynamic>.from(version['content'] as Map? ?? const {}),
       );
-      final versionId = version['id'] as String;
       final nodeId = question['course_node_id'] as String?;
       return QuestionBrief(
         questionId: question['id'] as String,
-        versionId: versionId,
+        versionId: version['id'] as String,
         qtype: version['qtype'] as String,
         difficulty: version['difficulty'] as int?,
         courseNodeId: nodeId,
@@ -70,34 +48,30 @@ class QuestionEnricher {
         stemText: content.stemText,
         versionNo: version['version_no'] as int?,
         publishedAt: DateTime.tryParse('${version['published_at']}'),
-        tags: tagsByVersion[versionId] ?? const [],
+        tags: _embeddedTags(version),
         nodePath: pathOf(nodeId),
-        schoolName: schoolNames[question['school_id']] ?? '',
+        schoolName: _embeddedSchoolName(question),
       );
     }).toList();
   }
 
   /// 标签是多对多，且**存的是打标时的名称快照**（tag_name），
-  /// 所以这里取 tag_name 而不是去 join tags 表——历史版本要显示当时的名字。
-  Future<Map<String, List<String>>> _tagsOf(List<String> versionIds) async {
-    final rows = await _client
-        .from('version_tags')
-        .select('version_id, tag_name')
-        .inFilter('version_id', versionIds);
-    final result = <String, List<String>>{};
-    for (final row in rows) {
-      result.putIfAbsent(row['version_id'] as String, () => [])
-          .add(row['tag_name'] as String);
-    }
-    return result;
+  /// 所以取内嵌的 tag_name 而不是去 join tags 表——历史版本要显示当时的名字。
+  List<String> _embeddedTags(Map<String, dynamic> version) {
+    final raw = version['version_tags'];
+    if (raw is! List) return const [];
+    return [
+      for (final tag in raw)
+        if (tag is Map && tag['tag_name'] is String)
+          tag['tag_name'] as String,
+    ];
   }
 
-  Future<Map<String, String>> _schoolNames(Set<String> ids) async {
-    if (ids.isEmpty) return const {};
-    final rows = await _client
-        .from('schools')
-        .select('id, name')
-        .inFilter('id', ids.toList());
-    return {for (final row in rows) row['id'] as String: row['name'] as String};
+  String _embeddedSchoolName(Map<String, dynamic> question) {
+    final school = question['school'];
+    if (school is Map && school['name'] is String) {
+      return school['name'] as String;
+    }
+    return '';
   }
 }

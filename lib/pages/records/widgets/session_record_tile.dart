@@ -78,21 +78,65 @@ class SessionRecordTile extends StatelessWidget {
             ],
           ),
           SizedBox(height: AppMetrics.gapMd.r),
-          Text(_summary(record), style: AppTextStyles.body(context)),
-          SizedBox(height: AppMetrics.gapMd.r),
-          Align(
-            alignment: Alignment.centerRight,
-            child: DuoButton(
-              label: active ? '继续练习' : '查看复盘',
-              icon: active ? Icons.play_arrow_rounded : Icons.receipt_long_outlined,
-              variant: active ? DuoButtonVariant.primary : DuoButtonVariant.outline,
-              compact: true,
-              expand: false,
-              onPressed: action,
-            ),
+          // 2026-11-30（第二轮用户要求）：已结束的「查看复盘」不再单独占一整行、
+          // 不带边框和图标，缩成小字与左侧汇总同一行（见 _ReviewAction）。
+          // 进行中的「继续练习」仍是主动作，保留整颗按钮。
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(_summary(record), style: AppTextStyles.body(context)),
+              ),
+              if (!active) ...[
+                SizedBox(width: AppMetrics.gapSm.r),
+                _ReviewAction(onPressed: onOpen),
+              ],
+            ],
           ),
+          if (active) ...[
+            SizedBox(height: AppMetrics.gapMd.r),
+            Align(
+              alignment: Alignment.centerRight,
+              child: DuoButton(
+                label: '继续练习',
+                icon: Icons.play_arrow_rounded,
+                compact: true,
+                expand: false,
+                onPressed: onContinue,
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// 「查看复盘」：已结束会话的行尾小字入口。
+///
+/// 不要边框、不要图标、不要按钮那么高（2026-11-30 第二轮用户要求），
+/// 所以不用 DuoButton（compact 也还有 48 高），走 TextButton 收紧内边距与触控目标。
+/// 触控目标变小无所谓：整张卡片本身就可点，这里只是"看得见的入口"。
+class _ReviewAction extends StatelessWidget {
+  const _ReviewAction({required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        minimumSize: Size.zero,
+        padding: EdgeInsets.symmetric(
+          horizontal: AppMetrics.gapSm.r,
+          vertical: AppMetrics.gapXs.r,
+        ),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        textStyle: AppTextStyles.label(context),
+      ),
+      child: const Text('查看复盘'),
     );
   }
 }

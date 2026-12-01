@@ -5,6 +5,7 @@
 // 不负责：判断是否设了条件（调用方算好 filtered 传进来）、清除后要做什么（onClear）。
 
 import 'package:material_ui/material_ui.dart';
+import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
 
 class BankEmptyState extends StatelessWidget {
@@ -27,6 +28,7 @@ class BankEmptyState extends StatelessWidget {
       // ——它与下面"筛没了"的区别只在文案与动作上。
       return const EmptyState(
         icon: Icons.library_books_outlined,
+        illustration: AppPanda(asset: AppPandas.thoughtful, size: 120),
         title: '题库还是空的',
         message: '老师审核通过并入库的题目会出现在这里。',
       );

@@ -1,13 +1,12 @@
 // 考试答题区：大题抬头 + 题号/题型/分值 + 题目本身（可滚动）。
 //
 // 与练习的答题区有三处刻意的不同：
-//   · **选项不乱序**。练习乱序是为了防止"记住 A 是对的"，考试要跟印出来的卷子对得上，
-//     乱序会让同一考场的两个人看到的选项顺序不同。
+//   · **选项不乱序**。考试要跟印出来的卷子对得上。
 //   · **不揭示任何对错**（reveal 恒为 none）：交卷前谁都不知道判成什么样。
-//   · **主观题是手写输入**（shortAnswerMode: essay），不是自评按钮——见 EssayInputView。
+//   · **主观题是手写输入**（shortAnswerMode: essay）。
 //
-// 每到大题的第一题，先把大题名与给分口径印出来（"一、单项选择题　本大题共 10 小题"），
-// 学生才知道这一部分的计分方式——这是卷面的一部分，不是装饰。
+// 2026-11-30 起由 SyncedPageView 承载：本组件只画第 index 题，
+// 大题抬头与草稿都按 index 读取，离屏页也正确。
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,16 +21,20 @@ class ExamQuestionArea extends StatelessWidget {
   const ExamQuestionArea({
     super.key,
     required this.runner,
+    required this.index,
     required this.onAnswerChanged,
   });
 
   final ExamRunner runner;
+
+  /// 本页对应的题目下标。
+  final int index;
+
   final ValueChanged<SubmittedAnswer> onAnswerChanged;
 
   @override
   Widget build(BuildContext context) {
-    final index = runner.index;
-    final item = runner.current;
+    final item = runner.itemAt(index);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(
@@ -45,42 +48,24 @@ class ExamQuestionArea extends StatelessWidget {
           maxWidth: constraints.maxWidth
               .clamp(AppMetrics.pageMaxWidth, AppMetrics.pageWideMaxWidth)
               .toDouble(),
-          child: AnimatedSwitcher(
-            duration: AppMotion.medium,
-            // 与练习页同一套切题动效（淡入 + 从下方 12px 落位）：两页是同一个动作，
-            // 快慢与方向必须一致，否则同一场考试里翻到练习过的题会"手感不对"。
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: AnimatedBuilder(
-                animation: animation,
-                child: child,
-                builder: (context, inner) => Transform.translate(
-                  offset: Offset(0, 12.r * (1 - animation.value)),
-                  child: inner,
-                ),
-              ),
-            ),
-            // key 必须给 child（理由见 PracticeQuestionArea）：用题号做 key，
-            // 切题时整块重建，上一题的输入焦点不会残留到下一题。
-            child: Column(
-              key: ValueKey('$index-${item.id}'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (runner.startsSection(index)) ...[
-                  ExamSectionHeading(section: runner.sectionAt(index)),
-                  SizedBox(height: AppMetrics.gapLg.r),
-                ],
-                _ItemHeader(number: index + 1, item: item),
-                SizedBox(height: AppMetrics.gapMd.r),
-                QuestionView(
-                  qtype: item.qtype,
-                  content: item.content,
-                  answer: runner.draftAt(index),
-                  onAnswerChanged: onAnswerChanged,
-                  shortAnswerMode: ShortAnswerMode.essay,
-                ),
+          child: Column(
+            key: ValueKey('$index-${item.id}'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (runner.startsSection(index)) ...[
+                ExamSectionHeading(section: runner.sectionAt(index)),
+                SizedBox(height: AppMetrics.gapLg.r),
               ],
-            ),
+              _ItemHeader(number: index + 1, item: item),
+              SizedBox(height: AppMetrics.gapMd.r),
+              QuestionView(
+                qtype: item.qtype,
+                content: item.content,
+                answer: runner.draftAt(index),
+                onAnswerChanged: onAnswerChanged,
+                shortAnswerMode: ShortAnswerMode.essay,
+              ),
+            ],
           ),
         ),
       ),

@@ -29,7 +29,7 @@ class PracticeRunner extends ChangeNotifier {
     required this._repository,
     required PracticeSessionSnapshot snapshot,
     required this.mode,
-    bool shuffleOptions = true,
+    bool shuffleOptions = false,
     this._reasons = const {},
     DateTime Function()? clock,
   }) : _clock = _resolveClock(clock),
@@ -262,7 +262,10 @@ class PracticeRunner extends ChangeNotifier {
   /// 先用本地镜像**立即**出结果（保证"选完就知道"的手感），再提交给服务端，
   /// 收到返回后用它的 is_correct **覆盖**本地结果——服务端是权威。
   /// 两者不一致说明本地镜像有 bug，会打日志（差分测试就是为了让它不发生）。
-  Future<SubmitResult> check() async {
+  /// [onLocalVerdict] 在**本地判定写回并通知之后、提交给服务端之前**调用：
+  /// 音效与「答对后 1 秒自动跳题」不必等跨境往返（服务端结果仍会覆盖本地判定，
+  /// 自动跳题的计时器触发时会再核对一次 verdict）。
+  Future<SubmitResult> check({void Function(bool verdict)? onLocalVerdict}) async {
     // **下标必须在 await 之前锁定**：等待期间用户可能切走（答题卡跳转、退出练习），
     // 回来时 _index 已不是发起判定的那题 —— 那时写 _runtimes[_index] 会把判定结果
     // 落到**别的题**上，而真正作答的那题永远停在 submitting=true（按钮一直转圈）。
@@ -281,6 +284,8 @@ class PracticeRunner extends ChangeNotifier {
     if (local != null) {
       _runtimes[index] = runtime.copyWith(verdict: local, submitting: true);
       _notify();
+      // 音效与自动跳题从这里开始，不等下面的 RPC
+      onLocalVerdict?.call(local);
     }
 
     // 顺序练习：**一个字节都不往服务端送**（0090）。统计全部派生自 practice_answers，
@@ -320,6 +325,8 @@ class PracticeRunner extends ChangeNotifier {
       submitting: false,
     );
     _notify();
+    // 本地镜像给不出判定的极端情况（见上）：服务端结果到了再补一次音效/自动跳题。
+    if (local == null) onLocalVerdict?.call(result.isCorrect);
     return result;
   }
 
@@ -354,24 +361,75 @@ class PracticeRunner extends ChangeNotifier {
     }
   }
 
-  /// 批量模式：交卷前把整卷未提交的作答逐题送上去。
+  /// 批量模式：交卷前把整卷未提交的作答一次送上去（0158）。
   ///
-  /// 逐题串行而不是并发：服务端每题都会刷新会话进度，并发写同一行容易相互覆盖；
-  /// 而且卷子通常十几二十题，串行的额外耗时可以接受。
+  /// 服务端把整批只锁一次会话、只重算一次计数；单题失败只影响该题
+  /// （结果里 `ok:false`），不再像原来那样逐题打 20 次 RPC。
+  /// 老服务端没有这个 RPC（PGRST202/42883）时退回 [_submitAllSerial]。
   Future<void> submitAll() async {
+    final pending = <(int, QuestionRuntime)>[];
     for (var i = 0; i < _runtimes.length; i++) {
-      // 会话已经结束：后面的每一题都注定被拒，别再打——界面正在换成结束态
+      // 会话已经结束：每一题都注定被拒，别再打——界面正在换成结束态
       if (_ended != null) return;
       final runtime = _runtimes[i];
       if (runtime.isSubmitted || runtime.draft == null) continue;
+      pending.add((i, runtime));
+    }
+    if (pending.isEmpty) return;
+
+    try {
+      final outcome = await _repository.submitAnswersBulk(
+        sessionId: _sessionId,
+        answers: [
+          for (final (_, runtime) in pending)
+            PendingPracticeAnswer(
+              questionId: runtime.item.questionId,
+              answer: runtime.draft!,
+              durationMs: runtime.durationMs,
+              selfMastered: runtime.item.type.isSelfAssessed
+                  ? runtime.selfMastered
+                  : null,
+            ),
+        ],
+      );
+      if (outcome == null) {
+        await _submitAllSerial(pending);
+        return;
+      }
+      for (final (index, runtime) in pending) {
+        final result = outcome.results[runtime.item.questionId];
+        if (result != null) {
+          _runtimes[index] = _runtimes[index].copyWith(
+            verdict: result.isCorrect,
+          );
+        } else {
+          final message = outcome.errors[runtime.item.questionId] ?? '提交失败';
+          debugPrint('提交失败（题 ${runtime.item.questionId}）：$message');
+        }
+      }
+      _notify();
+    } catch (error) {
+      // 整批失败：会话结束是例外——必须当场认出来并停下。
+      // 其余错误交给交卷流程提示（草稿仍在本地，用户可重试），不走逐题兜底：
+      // 整批失败时再打 N 次，只会把一次失败放大成 N 次。
+      final mapped = mapError(error);
+      debugPrint('批量提交失败：${mapped.message}');
+      if (mapped is! NetworkException) await syncEndedState();
+      if (_ended != null) return;
+      rethrow;
+    }
+  }
+
+  /// 老服务端的兜底：逐题串行（行为与 0158 之前完全一致）。
+  Future<void> _submitAllSerial(List<(int, QuestionRuntime)> pending) async {
+    for (final (index, runtime) in pending) {
+      if (_ended != null) return;
       try {
         final result = await _submit(runtime);
-        _runtimes[i] = runtime.copyWith(verdict: result.isCorrect);
+        _runtimes[index] = _runtimes[index].copyWith(verdict: result.isCorrect);
       } catch (error) {
         // 单题失败不中断整卷：已提交的仍然算数，把失败的留给用户重试。
-        // **但会话结束是例外**——那不是"这一题"的问题，整卷都送不进去了，
-        // 必须当场认出来并停下：批量模式下这一场答的题只存在本机，
-        // 让循环蒙头跑完，用户会在交卷时才发现全丢了。
+        // **但会话结束是例外**——那不是"这一题"的问题，整卷都送不进去了。
         final mapped = mapError(error);
         debugPrint('提交失败（题 ${runtime.item.questionId}）：${mapped.message}');
         // 断网就不必回查了：查也查不通，只会让"整卷失败"变成"两倍的失败请求"

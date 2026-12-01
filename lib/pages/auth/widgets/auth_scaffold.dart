@@ -86,9 +86,8 @@ class AuthScaffold extends StatelessWidget {
                             SizedBox(height: AppMetrics.gapXs.r),
                             Text(
                               subtitle!,
-                              style: AppTextStyles.body(context).copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              style: AppTextStyles.body(context)
+                                  .copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ],
                           if (error != null) ...[
@@ -119,6 +118,9 @@ class AuthScaffold extends StatelessWidget {
 ///
 /// 图标与站名**同一行**（用户 2026-11-24 口径）：上下排列会让登录页顶部的
 /// 品牌区多占一行高度，窄屏 + 软键盘时表单要滚得更远。
+///
+/// 2026-12-01 用户口径：登录页**只要软件 logo**，不要把另一张 SVG（招手熊猫）
+/// 一起摆在这里；品牌区回到「logo + 站名」两项。
 class _Brand extends StatelessWidget {
   const _Brand();
 

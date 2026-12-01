@@ -18,9 +18,11 @@ class AppDependencies {
   AppDependencies._(this.client)
     : authService = AuthService(client),
       userRepository = UserRepository(client),
+      profileBackgroundRepository = ProfileBackgroundRepository(client),
       subjectRepository = SubjectRepository(client),
       questionRepository = QuestionRepository(client),
       questionReportRepository = QuestionReportRepository(client),
+      questionCommentRepository = QuestionCommentRepository(client),
       passwordRepository = PasswordRepository(client),
       practiceRepository = PracticeRepository(client),
       statsRepository = StatsRepository(client),
@@ -81,12 +83,19 @@ class AppDependencies {
 
   final AuthService authService;
   final UserRepository userRepository;
+
+  /// 「我的」页背景图写库（0156）。读走 UserRepository 的 background_url，
+  /// 写单独成类，避免把已贴 200 行红线的 user_repository 撑大。
+  final ProfileBackgroundRepository profileBackgroundRepository;
   final SubjectRepository subjectRepository;
   final QuestionRepository questionRepository;
 
   /// 题目纠错（学生 → 本题作者）。与 feedbackRepository 是两回事：
   /// 那边的收件人是系统管理员且没有回复闭环，这个有（见仓库文件头）。
   final QuestionReportRepository questionReportRepository;
+
+  /// 题目公开评论（0155）。只挂在刷题页的评论按钮上，写路径全走 RPC。
+  final QuestionCommentRepository questionCommentRepository;
 
   /// 找回密码（未登录自助重置）。走 RPC 而不是 Auth SDK —— 理由见仓储文件头。
   final PasswordRepository passwordRepository;

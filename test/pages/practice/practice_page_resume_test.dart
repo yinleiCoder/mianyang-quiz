@@ -90,6 +90,10 @@ Future<void> _pumpPage(
           ChangeNotifierProvider<FavoriteStore>.value(
             value: FavoriteStore(FavoriteRepository(repo.client)),
           ),
+          // 评论按钮会拉一次计数（失败静默）
+          Provider<QuestionCommentRepository>.value(
+            value: QuestionCommentRepository(repo.client),
+          ),
           // 答对后的自动跳题读它（默认开）
           ChangeNotifierProvider<PracticePrefsStore>.value(
             value: PracticePrefsStore(),

@@ -17,7 +17,6 @@ import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/bank/widgets/question_meta_header.dart';
-import 'package:mianyang_quiz/pages/bank/widgets/question_report_sheet.dart';
 import 'package:mianyang_quiz/pages/bank/widgets/report_thread.dart';
 import 'package:mianyang_quiz/pages/bank/widgets/share_question_sheet.dart';
 import 'package:provider/provider.dart';
@@ -107,6 +106,13 @@ class _QuestionDetailPageState extends State<QuestionDetailPage> {
       questionId: widget.questionId,
       versionId: detail.brief.versionId,
       versionNo: detail.brief.versionNo,
+      onSubmit: (category, content) =>
+          context.read<QuestionReportRepository>().submit(
+            questionId: widget.questionId,
+            versionId: detail.brief.versionId,
+            category: category.wire,
+            content: content,
+          ),
     );
     if (submitted != true || !mounted) return;
     final myReport = await _loadMyReport();
@@ -148,41 +154,57 @@ class _QuestionDetailPageState extends State<QuestionDetailPage> {
       appBar: AppBar(
         title: const Text('题目详情'),
         actions: [
+          // 这四颗相邻 Tooltip 各包一层 Semantics(container: true)：Windows
+          // 无障碍桥会把相邻 Tooltip 的语义节点并成一个，第二个气泡变成孤儿
+          //（flutter/flutter#197194）。
+          //
           // 纠错：把「这题有问题」发给本题作者。题目还没取到时禁用 —— 没有 versionId
           // 就提交不了（服务端要校验版本属于这道题）。
-          IconButton(
-            onPressed: _state.valueOrNull == null ? null : _report,
-            tooltip: '这题有问题',
-            icon: const Icon(Icons.flag_outlined),
+          Semantics(
+            container: true,
+            child: IconButton(
+              onPressed: _state.valueOrNull == null ? null : _report,
+              tooltip: '这题有问题',
+              icon: const Icon(Icons.flag_outlined),
+            ),
           ),
           // 打印：排成 A4 交给系统打印对话框（在那儿可「另存为 PDF」）
-          IconButton(
-            onPressed: _print,
-            tooltip: '打印',
-            icon: const Icon(Icons.print_outlined),
+          Semantics(
+            container: true,
+            child: IconButton(
+              onPressed: _print,
+              tooltip: '打印',
+              icon: const Icon(Icons.print_outlined),
+            ),
           ),
           // 分享：把这道题发给别人（系统分享 / 复制链接）。题干摘要一并传下去，
           // 让分享文案和弹层预览都能看出是哪道题
-          IconButton(
-            onPressed: () => showShareQuestionSheet(
-              context,
-              questionId: widget.questionId,
-              stem: _state.valueOrNull?.brief.stemText,
+          Semantics(
+            container: true,
+            child: IconButton(
+              onPressed: () => showShareQuestionSheet(
+                context,
+                questionId: widget.questionId,
+                stem: _state.valueOrNull?.brief.stemText,
+              ),
+              tooltip: '分享',
+              icon: const Icon(Icons.ios_share),
             ),
-            tooltip: '分享',
-            icon: const Icon(Icons.ios_share),
           ),
-          IconButton(
-            // 与题库列表共用同一个动作：切换 + toast，文案必须一致
-            onPressed: () => toggleFavoriteWithToast(
-              context,
-              questionId: widget.questionId,
-              toggle: context.read<FavoriteStore>().toggle,
-            ),
-            tooltip: favorite ? '取消收藏' : '收藏',
-            icon: Icon(
-              favorite ? Icons.favorite : Icons.favorite_border,
-              color: favorite ? scheme.primary : null,
+          Semantics(
+            container: true,
+            child: IconButton(
+              // 与题库列表共用同一个动作：切换 + toast，文案必须一致
+              onPressed: () => toggleFavoriteWithToast(
+                context,
+                questionId: widget.questionId,
+                toggle: context.read<FavoriteStore>().toggle,
+              ),
+              tooltip: favorite ? '取消收藏' : '收藏',
+              icon: Icon(
+                favorite ? Icons.favorite : Icons.favorite_border,
+                color: favorite ? scheme.primary : null,
+              ),
             ),
           ),
         ],
@@ -217,6 +239,8 @@ class _Invisible extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const EmptyState(
     icon: Icons.visibility_off_outlined,
+    // 坏资源不是"空集合"：保留中性图标，不播"没有数据"动画。
+    showIllustration: false,
     title: '这道题暂时看不了',
     message: '它可能已被下线或删除。换一道题继续吧。',
   );
@@ -334,7 +358,9 @@ class _MyReportCard extends StatelessWidget {
               SizedBox(width: AppMetrics.gapXs.r),
               Text(
                 '我的反馈',
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               SizedBox(width: AppMetrics.gapSm.r),
               Text(

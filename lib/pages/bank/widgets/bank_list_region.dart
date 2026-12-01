@@ -111,8 +111,7 @@ class BankListRegion extends StatelessWidget {
                 page: page,
                 pageSize: pageSize,
                 total: total,
-                onPrev: () => onGoToPage(page - 1),
-                onNext: () => onGoToPage(page + 1),
+                onGoToPage: onGoToPage,
               ),
           ],
         );

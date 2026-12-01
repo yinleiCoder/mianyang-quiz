@@ -53,26 +53,39 @@ class ExamBottomBar extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: DuoButton(
-                  label: '上一题',
-                  variant: DuoButtonVariant.outline,
-                  compact: true,
-                  onPressed: busy || runner.isFirst ? null : runner.retreat,
+                child: Semantics(
+                  container: true,
+                  child: Tooltip(
+                    message: '上一题',
+                    child: DuoButton(
+                      label: '上一题',
+                      variant: DuoButtonVariant.outline,
+                      compact: true,
+                      onPressed: busy || runner.isFirst ? null : runner.retreat,
+                    ),
+                  ),
                 ),
               ),
               SizedBox(width: AppMetrics.gapMd.r),
               Expanded(
-                child: DuoButton(
-                  label: isLast ? '交卷' : '下一题',
-                  variant: isLast
-                      ? DuoButtonVariant.primary
-                      : DuoButtonVariant.outline,
-                  compact: true,
-                  loading: isLast && busy,
-                  // 末题时右按钮就是交卷；否则往后翻
-                  onPressed: busy
-                      ? null
-                      : (isLast ? onFinish : runner.advance),
+                child: Semantics(
+                  container: true,
+                  child: Tooltip(
+                    // 末题右按钮是交卷，没有 F5 行为
+                    message: isLast ? '交卷' : '下一题',
+                    child: DuoButton(
+                      label: isLast ? '交卷' : '下一题',
+                      variant: isLast
+                          ? DuoButtonVariant.primary
+                          : DuoButtonVariant.outline,
+                      compact: true,
+                      loading: isLast && busy,
+                      // 末题时右按钮就是交卷；否则往后翻
+                      onPressed: busy
+                          ? null
+                          : (isLast ? onFinish : runner.advance),
+                    ),
+                  ),
                 ),
               ),
               // 非末题时的提前交卷。末题已经有一颗主色交卷了，不再重复。

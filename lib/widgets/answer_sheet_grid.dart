@@ -20,6 +20,7 @@ class AnswerSheetGrid extends StatelessWidget {
     required this.onJump,
     required this.typeLabel,
     this.summary,
+    this.legend,
   });
 
   final List<AnswerSheetGroup> groups;
@@ -33,6 +34,10 @@ class AnswerSheetGrid extends StatelessWidget {
   /// 「已作答 3/20」那一行；不传就不显示（考试用它，练习也用）。
   final String? summary;
 
+  /// 卡片顶部的快捷键图例。**放在顶部而不是底部**：题量上百时答题卡要滚很久，
+  /// 底部的提示等于不存在。core 不认识快捷键——可用哪几个键由各自的 feature 决定。
+  final Widget? legend;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -41,7 +46,9 @@ class AnswerSheetGrid extends StatelessWidget {
       children: [
         Text(
           '答题卡',
-          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
         if (summary != null)
           Text(
@@ -50,6 +57,10 @@ class AnswerSheetGrid extends StatelessWidget {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+        if (legend != null) ...[
+          const SizedBox(height: AppMetrics.gapMd),
+          legend!,
+        ],
         for (final group in groups) ...[
           const SizedBox(height: AppMetrics.gapLg),
           _GroupHeader(
@@ -88,7 +99,9 @@ class _GroupHeader extends StatelessWidget {
       children: [
         Text(
           label,
-          style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(width: AppMetrics.gapXs),
         Text(
@@ -121,7 +134,11 @@ class _Cell extends StatelessWidget {
     final radius = BorderRadius.circular(AppMetrics.radiusCard.r);
     final (background, foreground, border) = switch (state) {
       // 当前题：实心主色，一眼看到"我在哪"
-      AnswerSheetCellState.current => (scheme.primary, scheme.onPrimary, scheme.primary),
+      AnswerSheetCellState.current => (
+        scheme.primary,
+        scheme.onPrimary,
+        scheme.primary,
+      ),
       AnswerSheetCellState.correct => (
         semantic.successContainer,
         semantic.onSuccessContainer,

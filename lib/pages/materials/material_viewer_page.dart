@@ -40,7 +40,8 @@ class _MaterialViewerPageState extends State<MaterialViewerPage> {
   MaterialBrief get _material => widget.material;
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// 保存到本地。成功之后才计一次下载——计数是"这份资料被拿走了几次"的凭据，
@@ -96,21 +97,28 @@ class _MaterialViewerPageState extends State<MaterialViewerPage> {
       appBar: AppBar(
         title: Text(_material.title, overflow: TextOverflow.ellipsis),
         actions: [
-          IconButton(
-            onPressed: _busy ? null : _share,
-            tooltip: '分享',
-            icon: const Icon(Icons.ios_share),
+          // 相邻 Tooltip 各包一层语义容器（flutter/flutter#197194）。
+          Semantics(
+            container: true,
+            child: IconButton(
+              onPressed: _busy ? null : _share,
+              tooltip: '分享',
+              icon: const Icon(Icons.ios_share),
+            ),
           ),
-          IconButton(
-            onPressed: _busy ? null : _save,
-            tooltip: '保存到本地',
-            icon: _busy
-                ? SizedBox(
-                    width: 18.r,
-                    height: 18.r,
-                    child: const CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.download_outlined),
+          Semantics(
+            container: true,
+            child: IconButton(
+              onPressed: _busy ? null : _save,
+              tooltip: '保存到本地',
+              icon: _busy
+                  ? SizedBox(
+                      width: 18.r,
+                      height: 18.r,
+                      child: const CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download_outlined),
+            ),
           ),
         ],
       ),

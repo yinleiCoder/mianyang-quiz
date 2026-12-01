@@ -25,8 +25,8 @@ class PracticeFeedbackBar extends StatefulWidget {
     this.summary,
     this.isLast = false,
     this.busy = false,
-    this.onToggleFavorite,
-    this.isFavorite = false,
+    this.actions = const [],
+    this.comment,
   });
 
   final bool correct;
@@ -40,8 +40,13 @@ class PracticeFeedbackBar extends StatefulWidget {
   final bool isLast;
 
   final VoidCallback onContinue;
-  final VoidCallback? onToggleFavorite;
-  final bool isFavorite;
+
+  /// 收藏 / 报告 / 答题卡（答题卡只在窄屏出现）。判定之后顶栏不再有入口，
+  /// 这里必须保留答题卡，否则想边看解析边跳题就只能先点「继续」。
+  final List<Widget> actions;
+
+  /// 评论按钮（最右侧）。
+  final Widget? comment;
 
   @override
   State<PracticeFeedbackBar> createState() => _PracticeFeedbackBarState();
@@ -69,8 +74,12 @@ class _PracticeFeedbackBarState extends State<PracticeFeedbackBar> {
     final scheme = theme.colorScheme;
     final semantic = context.semantic;
     // M3 没有"成功"角色，用主题的 SemanticColors；错误用 error。
-    final background = widget.correct ? semantic.successContainer : scheme.errorContainer;
-    final foreground = widget.correct ? semantic.onSuccessContainer : scheme.onErrorContainer;
+    final background = widget.correct
+        ? semantic.successContainer
+        : scheme.errorContainer;
+    final foreground = widget.correct
+        ? semantic.onSuccessContainer
+        : scheme.onErrorContainer;
 
     return AnimatedSlide(
       duration: AppMotion.medium,
@@ -116,25 +125,27 @@ class _PracticeFeedbackBarState extends State<PracticeFeedbackBar> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      if (widget.summary != null && widget.summary!.isNotEmpty) ...[
+                      if (widget.summary != null &&
+                          widget.summary!.isNotEmpty) ...[
                         SizedBox(height: 4.r),
                         Text(
                           widget.summary!,
-                          style: theme.textTheme.bodyMedium?.copyWith(color: foreground),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: foreground,
+                          ),
                         ),
                       ],
                     ],
                   ),
                 ),
-                if (widget.onToggleFavorite != null)
-                  IconButton(
-                    onPressed: widget.onToggleFavorite,
-                    icon: Icon(
-                      widget.isFavorite ? Icons.favorite : Icons.favorite_border,
-                      color: foreground,
-                      size: 24.r,
+                // 辅助动作统一取容器前景色（success/error container 的 on 色）
+                if (widget.actions.isNotEmpty || widget.comment != null)
+                  IconTheme(
+                    data: IconThemeData(color: foreground),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [...widget.actions, ?widget.comment],
                     ),
-                    tooltip: widget.isFavorite ? '取消收藏' : '收藏本题',
                   ),
               ],
             ),

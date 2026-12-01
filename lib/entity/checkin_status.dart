@@ -9,6 +9,7 @@ class CheckinStatus {
     this.streakDays = 0,
     this.totalDays = 0,
     this.dailyGoal = 20,
+    this.todayAnswers = 0,
   });
 
   /// 打卡日（北京时间，`YYYY-MM-DD`）。空串表示还没成功记录过。
@@ -23,11 +24,15 @@ class CheckinStatus {
   /// 今日目标题数。**默认 20**（用户 2026-10-24 定的口径，原先是 10）。
   final int dailyGoal;
 
+  /// 今日已答题数（0150 起 record_daily_checkin 追加返回；旧库没有时为 0）。
+  final int todayAnswers;
+
   factory CheckinStatus.fromJson(Map<String, dynamic> json) => CheckinStatus(
     day: json['day'] as String? ?? '',
     streakDays: (json['streak_days'] as num?)?.toInt() ?? 0,
     totalDays: (json['total_days'] as num?)?.toInt() ?? 0,
     dailyGoal: (json['daily_goal'] as num?)?.toInt() ?? 20,
+    todayAnswers: (json['today_answers'] as num?)?.toInt() ?? 0,
   );
 
   CheckinStatus copyWith({
@@ -35,10 +40,12 @@ class CheckinStatus {
     int? streakDays,
     int? totalDays,
     int? dailyGoal,
+    int? todayAnswers,
   }) => CheckinStatus(
     day: day ?? this.day,
     streakDays: streakDays ?? this.streakDays,
     totalDays: totalDays ?? this.totalDays,
     dailyGoal: dailyGoal ?? this.dailyGoal,
+    todayAnswers: todayAnswers ?? this.todayAnswers,
   );
 }

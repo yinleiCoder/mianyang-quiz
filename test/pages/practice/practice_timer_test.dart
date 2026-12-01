@@ -148,16 +148,6 @@ void main() {
     final timer = tester.getRect(find.byType(PracticeTimer));
     expect(timer.left, greaterThan(count.right), reason: '计时要在题号右边');
   });
-
-  testWidgets('窄屏（有答题卡按钮）时计时仍在题号与按钮之间', (tester) async {
-    await _pumpTopBar(tester, start: start, withAnswerSheet: true);
-
-    final count = tester.getRect(find.text('7/20'));
-    final timer = tester.getRect(find.byType(PracticeTimer));
-    final sheet = tester.getRect(find.byIcon(Icons.grid_view_rounded));
-    expect(timer.left, greaterThan(count.right));
-    expect(timer.right, lessThan(sheet.left));
-  });
 }
 
 /// 测试用的 runner：仓储只是为了让构造器满意，本文件一条网络都不发。
@@ -193,7 +183,6 @@ final _snapshot = PracticeSessionSnapshot(
 Future<PracticeRunner> _pumpTopBar(
   WidgetTester tester, {
   required DateTime start,
-  bool withAnswerSheet = false,
   PracticeMode mode = PracticeMode.instant,
 }) async {
   tester.view.physicalSize = const Size(390, 844);
@@ -214,7 +203,6 @@ Future<PracticeRunner> _pumpTopBar(
             progress: 0.35,
             runner: runner,
             onExit: () {},
-            onOpenAnswerSheet: withAnswerSheet ? () {} : null,
           ),
         ),
       ),
@@ -258,14 +246,13 @@ Future<PracticeRunner> _pump(
 }
 
 // 顺序练习（课堂讲练）在顶栏多挂一枚「不计分」标。顶栏是 390 宽下一行摆完的
-// （× + 进度条 + 题号 + 计时 + 答题卡），多一枚标就有挤爆的风险，
+// （× + 进度条 + 题号 + 计时），多一枚标就有挤爆的风险，
 // 而 RenderFlex 溢出在真机上只是黄黑条纹，测试里才是一条硬失败。
 void _sequentialTopBarTests() {
   testWidgets('顺序练习的顶栏显示「不计分」，且不溢出', (tester) async {
     await _pumpTopBar(
       tester,
       start: DateTime(2026, 10, 8, 15, 0, 0),
-      withAnswerSheet: true,
       mode: PracticeMode.sequential,
     );
 

@@ -88,58 +88,61 @@ class _PracticeTimerState extends State<PracticeTimer> {
     // **整块没有任何底色**（用户 2026-10-12 明确要求"纯文本"）：暂停与否只靠
     // 图标（暂停↔播放）与「已暂停」三个字说清楚，不再浮起一层浅底——
     // 顶栏里就这一处带底色的话，看着像个按钮而不是一行信息。
-    return Tooltip(
-      message: paused ? '继续计时' : '暂停计时',
-      child: Semantics(
-        button: true,
-        toggled: paused,
-        label: paused ? '已暂停，点击继续计时' : '计时中，点击暂停',
-        child: InkWell(
-          onTap: widget.runner.togglePause,
-          borderRadius: BorderRadius.circular(AppMetrics.radiusButton.r),
-          child: Container(
-            // 撑到最小触控目标：顶栏本来就 48 高（旁边那颗退出按钮决定的），
-            // 这里不跟着撑起来的话，可点区域只有二十几像素高，"点不中"比"看不清"更糟
-            height: AppMetrics.touchTarget.r,
-            padding: EdgeInsets.symmetric(
-              horizontal: AppMetrics.gapSm.r,
-              vertical: AppMetrics.gapXs.r,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                  size: 18.r,
-                  color: muted,
-                ),
-                SizedBox(width: AppMetrics.gapXs.r),
-                AnimatedSize(
-                  duration: AppMotion.fast,
-                  curve: AppMotion.standard,
-                  child: paused
-                      ? Padding(
-                          padding: EdgeInsets.only(right: AppMetrics.gapSm.r),
-                          child: Text(
-                            '已暂停',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: muted,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                Text(
-                  // 计时钟格式（12:34）：结算页用中文文案，这里每秒都在跳，用纯数字不晃眼
-                  Formatters.clock(widget.runner.elapsed),
-                  style: theme.textTheme.labelSmall?.copyWith(
+    return Semantics(
+      container: true,
+      child: Tooltip(
+        message: paused ? '继续计时' : '暂停计时',
+        child: Semantics(
+          button: true,
+          toggled: paused,
+          label: paused ? '已暂停，点击继续计时' : '计时中，点击暂停',
+          child: InkWell(
+            onTap: widget.runner.togglePause,
+            borderRadius: BorderRadius.circular(AppMetrics.radiusButton.r),
+            child: Container(
+              // 撑到最小触控目标：顶栏本来就 48 高（旁边那颗退出按钮决定的），
+              // 这里不跟着撑起来的话，可点区域只有二十几像素高，"点不中"比"看不清"更糟
+              height: AppMetrics.touchTarget.r,
+              padding: EdgeInsets.symmetric(
+                horizontal: AppMetrics.gapSm.r,
+                vertical: AppMetrics.gapXs.r,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                    size: 18.r,
                     color: muted,
-                    // 等宽数字：否则秒数跳动时整块计时的宽度会左右抖
-                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                ),
-              ],
+                  SizedBox(width: AppMetrics.gapXs.r),
+                  AnimatedSize(
+                    duration: AppMotion.fast,
+                    curve: AppMotion.standard,
+                    child: paused
+                        ? Padding(
+                            padding: EdgeInsets.only(right: AppMetrics.gapSm.r),
+                            child: Text(
+                              '已暂停',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: muted,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  Text(
+                    // 计时钟格式（12:34）：结算页用中文文案，这里每秒都在跳，用纯数字不晃眼
+                    Formatters.clock(widget.runner.elapsed),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: muted,
+                      // 等宽数字：否则秒数跳动时整块计时的宽度会左右抖
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
