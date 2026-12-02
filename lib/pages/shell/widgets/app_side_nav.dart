@@ -158,11 +158,29 @@ class _Brand extends StatelessWidget {
           const BrandMark(size: 36),
           const SizedBox(width: AppMetrics.gapMd),
           Expanded(
-            child: Text(
-              '职教高考联盟',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+            // 与网页端侧栏一致的两行品牌块：名称 + 标语
+            //（components/app-sidebar.jsx:366-371，标语逐字相同）。
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '职教高考联盟',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  '多校共建 · 全市共享',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

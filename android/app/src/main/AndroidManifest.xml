@@ -4,16 +4,31 @@
          结果 release 包所有网络请求都失败，而 debug 下完全正常——极难排查。 -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <!-- 学习提醒（flutter_local_notifications，2026-12-02）：
+         · POST_NOTIFICATIONS：Android 13+ 的运行时通知权限；
+         · RECEIVE_BOOT_COMPLETED：重启后由 BootReceiver 恢复已排期的提醒；
+         · SCHEDULE_EXACT_ALARM：精确到分钟的每日提醒；未授权时服务会退回 inexact；
+         · VIBRATE：通知震动。 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+
     <application
         android:label="职教高考联盟"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">
+        <!-- 学生机以竖屏使用为主（2026-12-02 用户口径）：锁定竖屏，
+             横过来也不会把刷题/考试界面扭成半屏。锁在 manifest 而不是
+             SystemChrome.setPreferredOrientations：Activity 一启动就是竖屏，
+             不会先横着闪一下再转。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
+            android:screenOrientation="portrait"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
@@ -64,6 +79,23 @@
                     android:pathPrefix="/bank/" />
             </intent-filter>
         </activity>
+
+        <!-- flutter_local_notifications 的排期投递与重启恢复（2026-12-02）。
+             缺这两个 receiver 时，通知在当前进程里能弹，但定时与重启后会静默失效。 -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

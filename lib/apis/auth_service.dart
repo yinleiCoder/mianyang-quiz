@@ -34,7 +34,10 @@ class AuthService {
   ///
   /// 失败文案已由 mapError 翻成中文（「手机号/邮箱或密码不正确」…）。
   /// 输入两端去空白——用户从聊天工具里复制常带空格。
-  Future<void> signIn({required String identifier, required String password}) async {
+  Future<void> signIn({
+    required String identifier,
+    required String password,
+  }) async {
     final id = toAuthIdentifier(identifier);
     // 走到这里说明既不像邮箱、也不是合法手机号。**不能**原样丢给 Supabase ——
     // 它会把 "1380013" 当成邮箱去查，报回 "Invalid login credentials"，
@@ -114,9 +117,11 @@ class AuthService {
     }
   }
 
-  /// 登出（默认 scope=global，撤销 refresh token）。
-  /// 即使网络失败，本地会话也会被清掉；调用方不必为失败做额外处理，
-  /// 但要知道此时服务端那条会话可能仍有效。
+  /// 登出。gotrue 2.27.2 的默认 scope 是 **local**：只结束本机会话，
+  /// 不会把同一账号在其它设备上的登录一起踢掉（设备管理见 0159）。
+  ///
+  /// SDK 会先清本地会话再请求服务端，所以网络失败时调用方看到的仍是“已登出”；
+  /// 代价是服务端那条会话可能仍有效（refresh token 未撤销）。
   Future<void> signOut() async {
     try {
       await _client.auth.signOut();

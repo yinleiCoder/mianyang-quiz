@@ -78,17 +78,23 @@ void main() {
             // 全站错误率（question_accuracy）走的仓储。这里是真仓储 + 测试环境的
             // HTTP 桩（一律 400）——刚好把"统计失败要静默降级"那条路也跑了一遍。
             Provider<ListRepository>(create: (_) => ListRepository(client)),
-            Provider<SubjectRepository>(create: (_) => _FakeSubjectRepository(client)),
+            Provider<SubjectRepository>(
+              create: (_) => _FakeSubjectRepository(client),
+            ),
             ChangeNotifierProvider(
               create: (_) => FavoriteStore(FavoriteRepository(client)),
             ),
+            ChangeNotifierProvider(create: (_) => BankPrefsStore()),
           ],
           child: MaterialApp.router(
             theme: AppTheme.light(),
             routerConfig: GoRouter(
               initialLocation: '/bank',
               routes: [
-                GoRoute(path: '/bank', builder: (_, _) => const Scaffold(body: BankPage())),
+                GoRoute(
+                  path: '/bank',
+                  builder: (_, _) => const Scaffold(body: BankPage()),
+                ),
                 GoRoute(
                   path: '/bank/:questionId',
                   builder: (_, _) => const Text('详情占位'),
@@ -108,7 +114,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(questions.calls, 2, reason: '下拉应重查当前这一页');
-    expect(find.textContaining('打印的快捷方式'), findsOneWidget, reason: '刷新期间内容不该被清空');
+    expect(
+      find.textContaining('打印的快捷方式'),
+      findsOneWidget,
+      reason: '刷新期间内容不该被清空',
+    );
     expect(tester.takeException(), isNull);
   });
 }

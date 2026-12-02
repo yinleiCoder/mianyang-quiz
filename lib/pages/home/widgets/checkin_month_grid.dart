@@ -1,7 +1,7 @@
 // 签到月历的单月网格：一~日表头 + 日期数字。
 //
 // 只负责画：签到日、今天。
-//   · 今天：浅灰实心圆（只是"此刻"，不是成绩）；
+//   · 今天：浅灰实心圆（只是"此刻"，不是成绩）+ 呼吸缩放（2026-12-02 用户要求）；
 //   · 已签到：主色实心圆包住数字（比原来的 4dp 小圆点明显得多，2026-11-30 用户要求）；
 //   · 两者重合时按签到画——签到是更强的信号。
 // 前后月的补位日期用灰字，不参与签到判断。
@@ -10,6 +10,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/values/values.dart';
+import 'package:mianyang_quiz/pages/home/widgets/checkin_today_circle.dart';
 
 class CheckinMonthGrid extends StatelessWidget {
   const CheckinMonthGrid({
@@ -48,9 +49,8 @@ class CheckinMonthGrid extends StatelessWidget {
                 child: Center(
                   child: Text(
                     weekday,
-                    style: AppTextStyles.caption(
-                      context,
-                    ).copyWith(color: scheme.onSurfaceVariant),
+                    style: AppTextStyles.caption(context)
+                        .copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ),
               ),
@@ -75,7 +75,8 @@ class CheckinMonthGrid extends StatelessWidget {
                         week * 7 + column - offset + 1,
                         daysInMonth,
                       ),
-                      isToday: _dateKey(
+                      isToday:
+                          _dateKey(
                             DateTime(
                               month.year,
                               month.month,
@@ -148,24 +149,25 @@ class _DayCell extends StatelessWidget {
         ? scheme.onSurfaceVariant.withValues(alpha: 0.35)
         : scheme.onSurface;
 
-    return Center(
-      child: Container(
-        // 测试与排障都靠它定位某一天（前后月补位的日期数字会重名）
-        key: ValueKey('checkin-day-$dateKey'),
-        width: 28.r,
-        height: 28.r,
-        alignment: Alignment.center,
-        decoration: background == null
-            ? null
-            : BoxDecoration(color: background, shape: BoxShape.circle),
-        child: Text(
-          '${date.day}',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: color,
-            fontWeight: checked || isToday ? FontWeight.w700 : FontWeight.w400,
-          ),
+    final circle = Container(
+      // 测试与排障都靠它定位某一天（前后月补位的日期数字会重名）
+      key: ValueKey('checkin-day-$dateKey'),
+      width: 28.r,
+      height: 28.r,
+      alignment: Alignment.center,
+      decoration: background == null
+          ? null
+          : BoxDecoration(color: background, shape: BoxShape.circle),
+      child: Text(
+        '${date.day}',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: color,
+          fontWeight: checked || isToday ? FontWeight.w700 : FontWeight.w400,
         ),
       ),
     );
+
+    // 只有“今天”呼吸；签到圆与普通日期保持静止。
+    return Center(child: isToday ? CheckinTodayCircle(child: circle) : circle);
   }
 }

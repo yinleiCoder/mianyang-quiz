@@ -41,6 +41,8 @@ export 'profile/profile_page.dart';
 export 'records/records_page.dart';
 export 'records/session_review_page.dart';
 export 'records/wrong_question_detail_page.dart';
+export 'settings/devices_page.dart';
+export 'settings/reminder_settings_page.dart';
 export 'settings/settings_page.dart';
 export 'settings/shortcuts_page.dart';
 export 'shell/app_shell.dart';

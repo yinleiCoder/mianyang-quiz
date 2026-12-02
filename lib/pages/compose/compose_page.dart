@@ -65,96 +65,93 @@ class _ComposePageState extends State<ComposePage> {
       appBar: AppBar(title: const Text('开始练习')),
       body: SafeArea(
         child: ListView(
-                    padding: const EdgeInsets.all(AppMetrics.pagePadding),
-                    children: [
-                      const SectionHeader(title: '题目来源'),
-                      DuoCard(
-                        padding: const EdgeInsets.all(AppMetrics.gapMd),
-                        child: SourceSelector(
-                          value: draft.source,
-                          onChanged: (value) {
-                            // 换来源时重置筛选：用户在错题本点"练错题"期望的是练错题，
-                            // 而不是"练上次选的科目里的错题"
-                            draft.startFrom(source: value);
-                          },
-                        ),
+          padding: const EdgeInsets.all(AppMetrics.pagePadding),
+          children: [
+            const SectionHeader(title: '题目来源'),
+            DuoCard(
+              padding: const EdgeInsets.all(AppMetrics.gapMd),
+              child: SourceSelector(
+                value: draft.source,
+                onChanged: (value) {
+                  // 换来源时重置筛选：用户在错题本点"练错题"期望的是练错题，
+                  // 而不是"练上次选的科目里的错题"
+                  draft.startFrom(source: value);
+                },
+              ),
+            ),
+            // 批量选题（在题库里逐题勾出来的）：来源与筛选都被它顶掉了，
+            // 必须显式说一句，否则教师会以为下面那些条件还在生效。
+            if (draft.hasPickedQuestions) ...[
+              const SizedBox(height: AppMetrics.gapMd),
+              DuoCard(
+                padding: const EdgeInsets.all(AppMetrics.gapMd),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '本次只讲练你勾选的 ${draft.questionIds!.length} 道题',
+                        style: AppTextStyles.body(context),
                       ),
-                      // 批量选题（在题库里逐题勾出来的）：来源与筛选都被它顶掉了，
-                      // 必须显式说一句，否则教师会以为下面那些条件还在生效。
-                      if (draft.hasPickedQuestions) ...[
-                        const SizedBox(height: AppMetrics.gapMd),
-                        DuoCard(
-                          padding: const EdgeInsets.all(AppMetrics.gapMd),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '本次只讲练你勾选的 ${draft.questionIds!.length} 道题',
-                                  style: AppTextStyles.body(context),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: draft.clearPickedQuestions,
-                                child: const Text('改回按条件'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: AppMetrics.gapXl),
-                      const SectionHeader(title: '练习方式'),
-                      ComposeOptions(
-                        mode: draft.mode,
-                        limit: draft.limit,
-                        onModeChanged: draft.setMode,
-                        onLimitChanged: draft.setLimit,
-                      ),
-                      // 轮次只属于顺序讲练（0095）：其余模式按遗忘曲线抽题，没有"第几轮"。
-                      if (draft.mode == PracticeMode.sequential) ...[
-                        const SizedBox(height: AppMetrics.gapMd),
-                        RoundSelector(
-                          round: draft.round,
-                          from: draft.roundFrom,
-                          to: draft.roundTo,
-                          total: draft.totalAvailable,
-                          hasPrev: draft.hasPrevRound,
-                          hasNext: draft.hasNextRound,
-                          onPrev: draft.prevRound,
-                          onNext: draft.nextRound,
-                        ),
-                      ],
-                      if (draft.filterApplies) ...[
-                        const SizedBox(height: AppMetrics.gapXl),
-                        const SectionHeader(
-                          title: '筛选条件',
-                          // 「不限」不是"没有条件"而是"这一级不往下收窄"：选了大类不选专业
-                          // 就是整个大类（题目可以直接挂在任意层级上）。
-                          subtitle: '选中一个科目标签就包含它下面的全部；不选哪一级，那一级就是全部',
-                        ),
-                        FilterFields(
-                          value: draft.filter,
-                          onChanged: draft.updateFilter,
-                        ),
-                      ],
-                      const SizedBox(height: AppMetrics.gapXl),
-                      DuoButton(
-                        label: draft.source == PracticeSource.all
-                            ? '开始练习（最多 ${draft.limit} 题）'
-                            : '开始练习（${draft.source.label}）',
-                        icon: Icons.play_arrow,
-                        loading: _starting,
-                        onPressed: _start,
-                      ),
-                      const SizedBox(height: AppMetrics.gapSm),
-                      Text(
-                        '开始新练习会作废之前未完成的进度。',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    TextButton(
+                      onPressed: draft.clearPickedQuestions,
+                      child: const Text('改回按条件'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: AppMetrics.gapXl),
+            const SectionHeader(title: '练习方式'),
+            ComposeOptions(
+              mode: draft.mode,
+              limit: draft.limit,
+              onModeChanged: draft.setMode,
+              onLimitChanged: draft.setLimit,
+            ),
+            // 轮次只属于顺序讲练（0095）：其余模式按遗忘曲线抽题，没有"第几轮"。
+            if (draft.mode == PracticeMode.sequential) ...[
+              const SizedBox(height: AppMetrics.gapMd),
+              RoundSelector(
+                round: draft.round,
+                from: draft.roundFrom,
+                to: draft.roundTo,
+                total: draft.totalAvailable,
+                hasPrev: draft.hasPrevRound,
+                hasNext: draft.hasNextRound,
+                onPrev: draft.prevRound,
+                onNext: draft.nextRound,
+              ),
+            ],
+            if (draft.filterApplies) ...[
+              const SizedBox(height: AppMetrics.gapXl),
+              const SectionHeader(
+                title: '筛选条件',
+                // 「不限」不是"没有条件"而是"这一级不往下收窄"：选了大类不选专业
+                // 就是整个大类（题目可以直接挂在任意层级上）。
+                subtitle: '选中一个科目标签就包含它下面的全部；不选哪一级，那一级就是全部',
+              ),
+              FilterFields(value: draft.filter, onChanged: draft.updateFilter),
+            ],
+            const SizedBox(height: AppMetrics.gapXl),
+            DuoButton(
+              label: draft.source == PracticeSource.all
+                  ? '开始练习（最多 ${draft.limit} 题）'
+                  : '开始练习（${draft.source.label}）',
+              icon: Icons.play_arrow,
+              loading: _starting,
+              onPressed: _start,
+            ),
+            const SizedBox(height: AppMetrics.gapSm),
+            Text(
+              '开始新练习会作废之前未完成的进度。',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

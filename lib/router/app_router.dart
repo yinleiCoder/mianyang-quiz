@@ -269,6 +269,18 @@ GoRouter createAppRouter(AuthStore auth) {
         name: AppRoutes.shortcutsName,
         builder: (context, state) => const ShortcutsPage(),
       ),
+      // 学习提醒：从设置页进入的整页（开关 + 每日提醒时间）
+      GoRoute(
+        path: AppRoutes.reminderPath,
+        name: AppRoutes.reminderName,
+        builder: (context, state) => const ReminderSettingsPage(),
+      ),
+      // 登录设备管理：从设置页进入的整页（当前设备 + 强制下线）
+      GoRoute(
+        path: AppRoutes.devicesPath,
+        name: AppRoutes.devicesName,
+        builder: (context, state) => const DevicesPage(),
+      ),
       // 错题详情：与题库详情分开，因为要多带"我当时的错答"（自读 RPC）
       GoRoute(
         path: AppRoutes.wrongQuestionDetailPath,
@@ -314,10 +326,7 @@ class _RouteNotFoundPage extends StatelessWidget {
       body: EmptyState(
         icon: Icons.explore_off_outlined,
         // 2026-12-01：404 用沉思熊猫，比空图标更有"找不着"的语气。
-        illustration: const AppPanda(
-          asset: AppPandas.thoughtful,
-          size: 140,
-        ),
+        illustration: const AppPanda(asset: AppPandas.thoughtful, size: 140),
         title: '没有找到这个页面',
         message: '链接可能已失效，或内容已被移除。',
         action: FilledButton(

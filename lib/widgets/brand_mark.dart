@@ -1,7 +1,7 @@
 // 品牌标识（assets/mianyang.svg）：登录页、侧栏与首页顶栏共用一份。
 //
-// 2026-12-01 起是「爱心熊猫」：黑色描边 + 红色爱心。深色主题下黑色描边会融进底色，
-// 因此深色时给一块白色圆角底板；浅色主题保持透明（登录页/侧栏本来就是亮底）。
+// 2026-12-02 起是「职教高考联盟」：深蓝/钢蓝字形，自带米色几何圆角底——深浅主题都清楚，
+// 不需要额外的白色底板（旧爱心熊猫是黑色描边，深色主题下必须垫白板才看得见）。
 //
 // 为什么用 SVG 而不是位图：这张图就是网页端侧栏用的那张（public/mianyang.svg），
 // 一个源两端一致；而它在 24~56px 之间变化，矢量不必按尺寸各出一档。
@@ -21,23 +21,13 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final mark = SvgPicture.asset(
-      'assets/mianyang.svg',
-      fit: BoxFit.contain,
-    );
-    if (!dark) {
-      return SizedBox(width: size.r, height: size.r, child: mark);
-    }
-    return Container(
+    return SizedBox(
       width: size.r,
       height: size.r,
-      padding: EdgeInsets.all(size.r * 0.08),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(size.r * 0.24),
+      child: SvgPicture.asset(
+        'assets/mianyang.svg',
+        fit: BoxFit.contain,
       ),
-      child: mark,
     );
   }
 }

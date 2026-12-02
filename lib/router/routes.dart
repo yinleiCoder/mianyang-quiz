@@ -109,6 +109,16 @@ abstract final class AppRoutes {
   static const shortcutsPath = '/settings/shortcuts';
   static const shortcutsName = 'shortcuts';
 
+  /// 学习提醒：设置页的子页面（全屏）。仅 Android 提供可操作开关，
+  /// Windows 在页面内说明暂不支持（见 notification_service.dart）。
+  static const reminderPath = '/settings/reminder';
+  static const reminderName = 'reminder';
+
+  /// 登录设备管理：设置页的子页面（全屏）。列表含网页端会话，
+  /// 删除即强制该设备下线（refresh token 失效）。
+  static const devicesPath = '/settings/devices';
+  static const devicesName = 'devices';
+
   /// 错题详情：展示题干、选项、解析、标准答案与当时的错答。
   static const wrongQuestionDetailPath = '/records/wrong/:questionId';
   static const wrongQuestionDetailName = 'wrongQuestionDetail';

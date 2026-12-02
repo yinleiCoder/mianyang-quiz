@@ -51,7 +51,12 @@ class ResultBody extends StatelessWidget {
           icon: Icons.replay,
           // 必须走 startPracticeFrom：直接 push 组卷页会漏掉"写来源"这一步，
           // 组卷页于是拿着上一次的来源抽题（想练错题，抽出来的是题库）。
-          onPressed: () => startPracticeFrom(context, PracticeSource.wrong),
+          //
+          // replace: true（2026-12-02 用户反馈）：结果页 → 组卷页 → 练习页 →
+          // 新结果页，每一跳都是替换。否则旧结果页一直压在栈底，新结果页点返回
+          // 会回到**上一次练习的结果**，而不是进练习前那一页。
+          onPressed: () =>
+              startPracticeFrom(context, PracticeSource.wrong, replace: true),
         ),
         const SizedBox(height: AppMetrics.gapMd),
       ],
@@ -160,7 +165,9 @@ class _Stat extends StatelessWidget {
       children: [
         Text(
           value,
-          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
         SizedBox(height: 2.r),
         Text(

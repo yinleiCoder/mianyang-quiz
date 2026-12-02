@@ -608,6 +608,36 @@ flutter run -d windows --dart-define-from-file=config/dev.json
 配置项：`SUPABASE_URL` / `SUPABASE_ANON_KEY`（取值见网页端 `.env.local`，key 是 `sb_publishable_…` 格式）
 / `OSS_PUBLIC_HOST` / `API_BASE_URL` / `SHARE_BASE_URL`。
 
+### Windows 首次构建（每台机器一次）
+
+`printing` / `pdfium_dart` / `sentry_flutter` 的原生依赖会在构建时从 GitHub 下载
+（大陆不可直连；症状分别是 pdfium 下载失败、native assets 构建失败、卡在 `sn-subbuild`）。
+首次构建前先跑一次预置脚本（走 gh-proxy 镜像，已存在的一律跳过）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tool\windows_deps.ps1
+```
+
+- 前置：`nuget.exe` 在 PATH、Windows「开发者模式」打开（pdfrx 的 native assets 用符号
+  链接）；脚本会检查并给出提示。
+- ⚠ `flutter clean` 会删掉 `build/` 与 `.dart_tool/`，之后要重跑该脚本。
+- 脚本给 `printing` 的 ExternalProject 步骤戳打了**未来时间戳**：cmake 每次 configure
+  都会重写下载脚本（mtime 变新），只有未来时间戳才算「已是最新」。升级 `printing`
+  （pdfium 版本变化）后要删掉 `build\windows\x64` 重新预置，否则会继续用旧包。
+
+**CRT 与字符集已钉死在 `windows/CMakeLists.txt`**，不再需要 `CL=/utf-8` 之类的环境变量：
+
+- `CMP0091` 必须在第一个 `project()` **之前**设为 NEW（本工程已显式设置，位置在
+  `cmake_policy(VERSION 3.14...3.25)` 之前单独写了一次）；否则 CMake 走旧路径、
+  从空的 `CMAKE_CXX_FLAGS_DEBUG` 取运行时标志，C++ 完全不加 `/M` 参数，cl 默认 `/MT`
+  （发布版静态 CRT）+ `_DEBUG`（调试版 STL）→ 所有插件 DLL 报
+  `_malloc_dbg / _calloc_dbg / _CrtDbgReport` 未解析（VS 2026 / CMake 4.x 必现）。
+- `CMAKE_MSVC_RUNTIME_LIBRARY` 显式设为静态 CRT（Debug=`/MTd`、Release/Profile=`/MT`），
+  覆盖 CMake 各版本的默认差异；产物不依赖 VC++ 运行库。
+- `/utf-8` 通过目录级 `add_compile_options` 作用于所有目标（含插件与第三方源码），
+  替代原来的 `CL=/utf-8`（C4819 会被插件的 `/WX` 当错误）。
+  `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` 也已在同一文件里定义。
+
 ---
 
 ## 七、发布（Windows）
@@ -631,8 +661,8 @@ flutter build windows --release \
 
 **产物与分发**：整包在 `build\windows\x64\runner\Release\`，**必须整个目录一起发**——
 exe 只是入口，同目录下的全部 `.dll`（`flutter_windows.dll` + 各插件）与 `data\` 缺一不可。
-目标机器还需要 MSVC 运行时（`msvcp140.dll` / `vcruntime140.dll` / `vcruntime140_1.dll`）：
-Release 目录里没有就装 Microsoft Visual C++ Redistributable，或把这三个 dll 拷进同目录。
+CRT 是静态链接（`windows/CMakeLists.txt` 钉死 `/MT`），**目标机器不需要 VC++ 运行库**，
+产物里也不会出现 `msvcp140.dll` / `vcruntime140.dll`——这是正常的。
 分发形态三选一：zip 整包（最省事）、MSIX（`msix` pub 包）、传统安装器（Inno Setup / WiX）。
 
 **调试符号别丢**：`symbols/windows/` 下的 `app.windows-x64.symbols` 与 `obfuscation-map.json`
@@ -796,14 +826,12 @@ keytool -genkeypair -v -keystore mianyang-quiz-release.jks `
 winget install Microsoft.NuGet        # 或 choco install nuget.commandline
 ```
 
-漏了它的报错是 `NUGET-NOTFOUND`。工作流里已显式补了一步。另外构建需要能访问
-nuget.org（拉包），以及 `CL=/utf-8`（中文 Windows 上 C++ 源码会触发 C4819，见第四节）。
+漏了它的报错是 `NUGET-NOTFOUND`。工作流里已显式补了一步。构建还需要能访问
+nuget.org（拉包）。
 
-**还有一个编译开关必须加，否则构建必挂**（与语言环境无关，CI 也一样）：
-
-```powershell
-$env:CL = "/utf-8 /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
-```
+`/utf-8` 与 `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` **都已写进
+`windows/CMakeLists.txt`**（目录级 `add_compile_options` / `add_compile_definitions`），
+不再需要 `CL=...` 环境变量；「六、运行 → Windows 首次构建」有完整说明。
 
 `flutter_inappwebview` 的 Windows 端固定拉 **WIL 1.0.231216.1**（2023-12），它还在
 `include <experimental/coroutine>`；而 **VS 2022 17.14（MSVC 14.51）起那个头文件直接当错误报**：
@@ -880,10 +908,11 @@ Android 资产的 `url` 指向网页端 `/download/apk` 自动下载页（阿里
 
 ### 应用图标
 
-品牌的唯一源是 `docs/软件logo/爱心熊猫.svg`（2026-12-01 起）。它被拷贝成两份：
+品牌的唯一源是 `docs/软件logo/职教高考联盟.svg`（2026-12-02 起）。它被拷贝成两份：
 Flutter 的 `assets/mianyang.svg` 与网页的 `public/mianyang.svg`（两端逐字节一致）。
-喂给构建的是 `assets/app_icon.png`（1024×1024、**白底圆角**、四周留 10% 边距）——
-白色底板是刻意的：熊猫是黑色描边，透明底在深色任务栏/标签栏上会看不清。
+喂给构建的是 `assets/app_icon.png`（1024×1024、白底圆角、四周留 10% 边距）——
+白底板不是给透明度用的：源图自带米色几何圆角底，加白边与 10% 边距是为了给
+Android 自适应图标留安全区（108dp 画布只有中间 72dp 一定可见）。
 换图标 = 从网页端仓库根目录跑一次生成脚本，再重建启动器图标：
 
 ```bash

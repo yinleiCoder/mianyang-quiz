@@ -54,4 +54,5 @@ export 'session_record.dart';
 export 'start_outcome.dart';
 export 'sub_question.dart';
 export 'subject_node.dart';
+export 'user_device.dart';
 export 'wrong_question_detail.dart';

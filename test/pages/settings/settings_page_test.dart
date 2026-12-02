@@ -26,6 +26,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({});
     final prefs = PracticePrefsStore();
+    final bankPrefs = BankPrefsStore();
     final sound = SfxService();
     final checkin = CheckinStore(_FakeCheckinRepository());
 
@@ -35,6 +36,7 @@ void main() {
         builder: (context, _) => MultiProvider(
           providers: [
             ChangeNotifierProvider<PracticePrefsStore>.value(value: prefs),
+            ChangeNotifierProvider<BankPrefsStore>.value(value: bankPrefs),
             ChangeNotifierProvider<SfxService>.value(value: sound),
             ChangeNotifierProvider<CheckinStore>.value(value: checkin),
           ],
@@ -55,6 +57,10 @@ void main() {
     expect(find.text('练题音效'), findsOneWidget);
     expect(find.text('答对后自动跳转'), findsOneWidget);
     expect(find.text('今日目标题数'), findsOneWidget);
+    expect(find.text('学习提醒'), findsOneWidget);
+    expect(find.text('登录设备管理'), findsOneWidget);
+    expect(find.text('题库分页数'), findsOneWidget);
+    expect(find.text('题库列表每页 10 道题 · 点击调整'), findsOneWidget);
 
     final shuffle = find.widgetWithText(SwitchListTile, '打乱选项顺序');
     expect(tester.widget<SwitchListTile>(shuffle).value, isFalse);
@@ -62,6 +68,21 @@ void main() {
     await tester.tap(shuffle);
     await tester.pump();
     expect(prefs.shuffleOptions, isTrue);
+
+    // 题库分页数：加减 1 与手输任意值都要落到 Store，副标题随之更新
+    await tester.tap(find.text('题库分页数'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    expect(bankPrefs.pageSize, 11);
+    expect(find.text('题库列表每页 11 道题 · 点击调整'), findsOneWidget);
+
+    // 不是预设档位：23 也要能直接输入
+    await tester.enterText(find.byType(TextField), '23');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(bankPrefs.pageSize, 23);
+    expect(find.text('题库列表每页 23 道题 · 点击调整'), findsOneWidget);
   });
 }
 

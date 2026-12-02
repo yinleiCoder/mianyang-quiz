@@ -1,29 +1,29 @@
-// 「我的」页的沉浸式头部（2026-12-01）。
+// 「我的」页的沉浸式头部（2026-12-01；2026-12-02 按用户口径改收起态）。
 //
-// 结构：SliverAppBar（pinned、收起后黑底）→ FlexibleSpaceBar →
-// 背景图（用户自定义 / 默认渐变+熊猫）→ 黑色上下渐变遮罩 → 底部的用户资料。
+// 结构：SliverAppBar（pinned）→ FlexibleSpaceBar → 封面（profile_cover.dart）→
+// 黑色上下渐变遮罩 → 底部的用户资料。
 //
-// 关键口径：
-//   · 用户资料位于 SliverAppBar 内、**无卡片无边框**、宽度占满；
-//   · 渐变是黑色：顶部 ~45% 保证状态栏与标题可读，中部透明，底部 ~80% 托住姓名/chips；
-//   · 不要在外层再套 SafeArea(top:true)，顶部 inset 由 SliverAppBar 处理。
-//   · 2026-12-01 用户口径：AppBar 里**不要「我的」标题**（底部导航已经标了），
-//     只留右侧两颗动作按钮。
+// 2026-12-02 的三处口径：
+//   · 头部高度 340 → 260（Android 上原来占了近 1/3 屏，用户要求矮一点）；
+//   · 收起后不再是一块黑条：封面与黑色渐变随折叠淡出，露出 SliverAppBar 的
+//     surface（软件背景色）；标题与两颗动作按钮同步从白色过渡到 onSurface；
+//   · **收起后 AppBar 显示用户名**（展开时封面底部已有大字姓名，标题淡出避免重影）。
 //
-// 不负责：选图/上传（profile_background_picker.dart + profile_page.dart）。
-
-import 'dart:io';
+// 为什么折叠进度由页面的 ScrollController 算，而不是读 FlexibleSpaceBarSettings：
+// backgroundColor / foregroundColor / systemOverlayStyle 是 SliverAppBar 自身的
+// 属性，settings 只能喂给 flexibleSpace 子树。统一用一份进度，三者才同步。
+//
+// 不负责：封面图（profile_cover.dart）、用户资料内容（profile_header.dart）、
+// 选图/上传（profile_background_picker.dart + profile_page.dart）。
 
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/values/values.dart';
-import 'package:mianyang_quiz/utils/utils.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
-import 'package:mianyang_quiz/widgets/widgets.dart';
-import 'package:mianyang_quiz/pages/profile/widgets/profile_header.dart';
+import 'package:mianyang_quiz/pages/profile/widgets/profile_backdrop.dart';
 
-class ProfileSliverHeader extends StatelessWidget {
+class ProfileSliverHeader extends StatefulWidget {
   const ProfileSliverHeader({
     super.key,
     required this.profile,
@@ -32,6 +32,7 @@ class ProfileSliverHeader extends StatelessWidget {
     required this.uploading,
     required this.onPickBackground,
     required this.onSettings,
+    required this.controller,
   });
 
   final Profile profile;
@@ -44,22 +45,94 @@ class ProfileSliverHeader extends StatelessWidget {
   final VoidCallback onPickBackground;
   final VoidCallback onSettings;
 
+  /// 页面 CustomScrollView 的控制器：按滚动偏移算折叠进度（0 = 全展开，1 = 全收起）。
+  final ScrollController controller;
+
+  /// 展开高度（设计稿像素）。260 是 2026-12-02 从 340 收下来的值。
+  static const double expandedHeight = 260;
+
+  @override
+  State<ProfileSliverHeader> createState() => _ProfileSliverHeaderState();
+}
+
+class _ProfileSliverHeaderState extends State<ProfileSliverHeader> {
+  double _collapse = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_syncCollapse);
+    // 首帧后补一次：分支导航会保留滚动位置，重新挂载时可能已经滚过一截。
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncCollapse());
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfileSliverHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_syncCollapse);
+      widget.controller.addListener(_syncCollapse);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_syncCollapse);
+    super.dispose();
+  }
+
+  void _syncCollapse() {
+    if (!mounted) return;
+    final distance = ProfileSliverHeader.expandedHeight.r - kToolbarHeight;
+    final offset = widget.controller.hasClients
+        ? widget.controller.offset
+        : 0.0;
+    final next = distance <= 0 ? 1.0 : (offset / distance).clamp(0.0, 1.0);
+    if ((next - _collapse).abs() < 0.001) return;
+    setState(() => _collapse = next);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final pagePadding = AppMetrics.pagePadding.r;
+    final t = _collapse;
+
+    // 展开（白字压封面）→ 收起（onSurface 压在 surface 上）的同步过渡。
+    final foreground = Color.lerp(Colors.white, scheme.onSurface, t)!;
+    final coverOpacity = 1 - t;
+    final overlayStyle = t < 0.5
+        ? SystemUiOverlayStyle.light
+        : (theme.brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark);
 
     return SliverAppBar(
       pinned: true,
       stretch: true,
-      expandedHeight: 340.r,
+      expandedHeight: ProfileSliverHeader.expandedHeight.r,
       automaticallyImplyLeading: false,
-      backgroundColor: Colors.black,
-      foregroundColor: Colors.white,
+      // 收起后的底色 = 软件背景色（封面淡出后露出的就是它）。
+      backgroundColor: scheme.surface,
+      foregroundColor: foreground,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
-      // 不显示「我的」标题（2026-12-01 用户要求）；收起态只留背景与动作按钮。
+      systemOverlayStyle: overlayStyle,
+      // 收起后显示用户名；展开时封面底部已有大字姓名。
+      title: Opacity(
+        opacity: t,
+        child: Text(
+          widget.profile.name.isEmpty ? '我的' : widget.profile.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: foreground,
+          ),
+        ),
+      ),
       actions: [
         // 两颗相邻 Tooltip 各包一层 Semantics(container: true)：Windows 无障碍桥
         // 会把相邻 Tooltip 的语义节点并成一个，第二个气泡变成孤儿
@@ -68,14 +141,17 @@ class ProfileSliverHeader extends StatelessWidget {
           container: true,
           child: IconButton(
             tooltip: '更换背景',
-            onPressed: uploading ? null : onPickBackground,
-            icon: uploading
+            color: foreground,
+            onPressed: widget.uploading ? null : widget.onPickBackground,
+            icon: widget.uploading
                 ? SizedBox(
                     width: 20.r,
                     height: 20.r,
-                    child: const CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: foreground,
+                      ),
                     ),
                   )
                 : const Icon(Icons.photo_camera_back_outlined),
@@ -85,113 +161,22 @@ class ProfileSliverHeader extends StatelessWidget {
           container: true,
           child: IconButton(
             tooltip: '设置',
-            onPressed: onSettings,
+            color: foreground,
+            onPressed: widget.onSettings,
             icon: const Icon(Icons.settings_outlined),
           ),
         ),
       ],
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.parallax,
-        background: Stack(
-          fit: StackFit.expand,
-          children: [
-            KeyedSubtree(
-              key: const ValueKey('profile-cover'),
-              child: _Cover(
-                profile: profile,
-                localBackgroundPath: localBackgroundPath,
-              ),
-            ),
-            // 黑色渐变：顶部让状态栏/标题可读，底部托住白字。中部留透明露出照片。
-            const DecoratedBox(
-              key: ValueKey('profile-cover-gradient'),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x73000000),
-                    Color(0x00000000),
-                    Color(0xCC000000),
-                  ],
-                  stops: [0, 0.42, 1],
-                ),
-              ),
-            ),
-            Positioned(
-              left: pagePadding,
-              right: pagePadding,
-              bottom: AppMetrics.gapLg.r,
-              child: ProfileHeader(profile: profile, schoolName: schoolName),
-            ),
-          ],
+        // 封面随收起淡出，让出 AppBar 的 surface 底色；资料区一并淡出（标题接手）。
+        background: ProfileBackdrop(
+          profile: widget.profile,
+          schoolName: widget.schoolName,
+          localBackgroundPath: widget.localBackgroundPath,
+          opacity: coverOpacity,
+          pagePadding: pagePadding,
         ),
-      ),
-    );
-  }
-}
-
-/// 背景层：本地预览 > 已上传背景 > 默认渐变 + 熊猫。
-class _Cover extends StatelessWidget {
-  const _Cover({required this.profile, required this.localBackgroundPath});
-
-  final Profile profile;
-  final String? localBackgroundPath;
-
-  @override
-  Widget build(BuildContext context) {
-    final localPath = localBackgroundPath;
-    if (localPath != null) {
-      // 本地预览限制解码宽度：选图允许 2048，铺满 340 高的头部不需要原图。
-      final dpr = MediaQuery.devicePixelRatioOf(context);
-      return Image.file(
-        File(localPath),
-        fit: BoxFit.cover,
-        cacheWidth: (1280 * dpr).round().clamp(1, 2048),
-        errorBuilder: (context, error, stackTrace) => const _FallbackCover(),
-      );
-    }
-
-    final url = OssUrl.background(profile.backgroundUrl);
-    if (url.isEmpty) return const _FallbackCover();
-    return AppNetworkImage(
-      imageUrl: url,
-      fit: BoxFit.cover,
-      memCacheWidth: OssUrl.backgroundWidth,
-      placeholder: (context, _) => const ColoredBox(color: Colors.black),
-      errorWidget: (context, _, _) => const _FallbackCover(),
-    );
-  }
-}
-
-/// 没有自定义背景时的默认封面：主题渐变 + 一只半透明熊猫，不至于是一片空白。
-class _FallbackCover extends StatelessWidget {
-  const _FallbackCover();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [scheme.primary, scheme.primaryContainer],
-        ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            right: -20.r,
-            bottom: 48.r,
-            child: AppPanda(
-              asset: AppPandas.playing,
-              size: 170.r,
-              opacity: 0.35,
-            ),
-          ),
-        ],
       ),
     );
   }

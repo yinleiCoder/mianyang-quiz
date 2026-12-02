@@ -8,7 +8,10 @@
 // 依赖方向：仓储/服务只依赖 client，Store 依赖仓储/服务。
 // 页面通过 context.read<Xxx>() 取，**不在 widget 里 new**（AGENTS.md 约定）。
 
+import 'dart:async';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:mianyang_quiz/apis/apis.dart';
@@ -58,6 +61,8 @@ class AppDependencies {
         ),
       ),
       sfxService = SfxService(),
+      notificationService = NotificationService(),
+      deviceService = DeviceService(client),
       examDraftService = ExamDraftService(),
       questionPdfService = QuestionPdfService();
 
@@ -66,16 +71,21 @@ class AppDependencies {
   /// [themeStore] 由 bootstrap **先 load() 再传进来**（理由见 theme_store.dart 文件头：
   /// 外观偏好要在第一帧之前就位，否则深色用户会看到一帧白闪）。
   /// 不传时自建一个默认值，方便测试与其它调用方。
-  factory AppDependencies.create(SupabaseClient client, {ThemeStore? themeStore}) {
+  factory AppDependencies.create(
+    SupabaseClient client, {
+    ThemeStore? themeStore,
+  }) {
     final deps = AppDependencies._(client);
     deps.authStore = AuthStore(deps.authService, deps.userRepository);
     deps.dashboardStore = DashboardStore(deps.statsRepository);
     deps.favoriteStore = FavoriteStore(deps.favoriteRepository);
     deps.practiceDraftStore = PracticeDraftStore();
     deps.practicePrefsStore = PracticePrefsStore();
+    deps.bankPrefsStore = BankPrefsStore();
     deps.checkinStore = CheckinStore(deps.checkinRepository);
     deps.updateStore = UpdateStore(deps.appUpdateRepository);
     deps.themeStore = themeStore ?? ThemeStore();
+    deps.reminderStore = ReminderStore(deps.notificationService);
     return deps;
   }
 
@@ -119,6 +129,12 @@ class AppDependencies {
   final OssUploadService ossUploadService;
   final SfxService sfxService;
 
+  /// 本机通知（学习提醒）。只在 Android 生效，见 notification_service.dart。
+  final NotificationService notificationService;
+
+  /// 登录设备管理（注册 / 列举 / 下线，0159）。
+  final DeviceService deviceService;
+
   /// 考试作答的本机暂存。**不是 Store**：它不通知任何人，只是一处本地读写
   /// （服务端要等交卷才存答案，中途退出只能靠它，见 exam_draft_service.dart）。
   final ExamDraftService examDraftService;
@@ -134,12 +150,18 @@ class AppDependencies {
   /// 练习偏好（答对后是否自动跳题）。存本机，跨会话记住。
   late final PracticePrefsStore practicePrefsStore;
 
+  /// 题库浏览偏好（每页题数）。存本机，跨会话记住。
+  late final BankPrefsStore bankPrefsStore;
+
   /// 每日打卡（首页打卡区、今日目标）与版本更新（启动弹窗、我的页红点）。
   late final CheckinStore checkinStore;
   late final UpdateStore updateStore;
 
   /// 外观偏好（主题色 + 明暗）。**由 bootstrap 先 load() 再建**，见 create() 的注释。
   late final ThemeStore themeStore;
+
+  /// 学习提醒（开关 + 每日时间）。首帧后再 load()，见 startSession()。
+  late final ReminderStore reminderStore;
 
   /// 启动会话恢复。**不 await**：拉档案要走网络，等它会让首屏白屏；
   /// 路由守卫已经在 isReady 为 false 时挂起，页面自己显示加载态即可。
@@ -149,9 +171,15 @@ class AppDependencies {
     // 会话令牌在 Supabase.initialize 时已从本地恢复，RPC 自己会校验；
     // 首页 post-frame 的那次 refresh 与这里共享同一个 Future（见 DashboardStore）。
     dashboardStore.refresh(silent: true);
-    // 音效开关与练习偏好都存本地，启动时恢复一次（失败保持默认开）
+    // 音效开关、练习偏好与题库分页数都存本地，启动时恢复一次（失败保持默认）
     sfxService.load();
     practicePrefsStore.load();
+    bankPrefsStore.load();
+    // 学习提醒要拿时区、建通知通道：平台通道在 runApp 之前不保证可用，
+    // 所以放到首帧之后再恢复排期（读偏好本身是本地操作）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(reminderStore.load());
+    });
   }
 
   void dispose() {
@@ -160,9 +188,11 @@ class AppDependencies {
     favoriteStore.dispose();
     practiceDraftStore.dispose();
     practicePrefsStore.dispose();
+    bankPrefsStore.dispose();
     checkinStore.dispose();
     updateStore.dispose();
     themeStore.dispose();
+    reminderStore.dispose();
     sfxService.dispose();
   }
 }

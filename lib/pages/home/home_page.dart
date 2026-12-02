@@ -5,7 +5,8 @@
 //
 // 2026-12-01：整页改成 CustomScrollView + Sliver（用户要求「首页全部使用 sliver」）。
 // 原来的 SingleChildScrollView + Column 拆到 widgets/home_dashboard_slivers.dart；
-// 加载/失败用 SliverFillRemaining，AppBar 换成 pinned SliverAppBar（左侧放新 logo）。
+// 加载/失败用 SliverFillRemaining，AppBar 换成 pinned SliverAppBar
+//（2026-12-02 起左侧不放 logo，问候语直接起头）。
 //
 // 游戏化只做有数据支撑的部分：连续打卡、今日进度、累计正确率、近 12 周热力图。
 // 不编造经验值/等级/体力——后端没有这些数据，编出来的数字不可信也不可比。
@@ -98,8 +99,7 @@ class _HomePageState extends State<HomePage> {
         slivers: [
           SliverAppBar(
             pinned: true,
-            // 顶部放新 logo（2026-12-01 换品牌后，窄屏此前看不到 logo）。
-            leading: const Center(child: BrandMark(size: 24)),
+            // 2026-12-02 用户口径：问候语左侧不要再放软件 logo。
             title: Text(
               '你好，$name',
               maxLines: 1,

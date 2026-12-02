@@ -97,6 +97,11 @@ dependencies:
   # 两个平台才同时编得过。**2026-11-24 已转正**，改用 ^10.6.0（10.x 稳定版，
   # 同时把 jni 放到 1.2.1、修掉被撤回的 objective_c 9.6.1）。
   sentry_flutter: ^10.6.0
+  flutter_local_notifications: ^23.0.3
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
+  device_info_plus: ^13.3.0
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
@@ -122,7 +127,7 @@ flutter:
   assets:
     # 品牌标识：与网页端 public/mianyang.svg 同一张图（两端一致），
     # 用矢量是因为它在 36~56px 之间变化，不必按尺寸各出一档位图。
-    # 2026-12-01 起是「爱心熊猫」。
+    # 2026-12-02 起是「职教高考联盟」。
     - assets/mianyang.svg
     # Lottie 动画（加载/空状态/签到/结果页/火苗），中文文件名与设计给的资源一致；
     # 统一走 lib/widgets/app_lottie.dart，不要把路径散落到页面里。
@@ -145,7 +150,7 @@ flutter_launcher_icons:
   # 圆形/方形遮罩 —— 源图的 logo 几乎铺满整张，四角会被裁掉，看起来就是"图标太大、显示不全"。
   #
   # 规范：108dp 画布里只有**中间 72dp（66.7%）是安全区**，外围随时可能被遮罩吃掉。
-  # 源图（1024×1024，**爱心熊猫，白底圆角，自带 10% 边距**）用 `inset: 10` 内缩后，
+  # 源图（1024×1024，**白底圆角，自带 10% 边距**）用 `inset: 10` 内缩后，
   # logo 实际落在画布的 64% 左右 —— 正好填满安全区且留一点余量，各家的圆/方遮罩都不会切到。
   # 背景取白色：源图本来就是白底，换成别的颜色会在 logo 边缘露出一圈异色。
   adaptive_icon_background: "#FFFFFF"

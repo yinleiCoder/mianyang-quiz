@@ -33,6 +33,8 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  /// 头部用它算折叠进度（收起后 AppBar 换背景色、显示用户名，见 profile_sliver_header）。
+  final ScrollController _scrollController = ScrollController();
   List<School> _schools = const [];
   bool _requesting = false;
   bool _backgroundUploading = false;
@@ -42,6 +44,12 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _loadSchools();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadSchools() async {
@@ -165,6 +173,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
     return Scaffold(
       body: CustomScrollView(
+        controller: _scrollController,
         slivers: [
           ProfileSliverHeader(
             profile: profile,
@@ -173,6 +182,7 @@ class _ProfilePageState extends State<ProfilePage> {
             uploading: _backgroundUploading,
             onPickBackground: _pickBackground,
             onSettings: _openSettings,
+            controller: _scrollController,
           ),
           ProfileContentSlivers(
             profile: profile,

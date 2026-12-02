@@ -17,10 +17,14 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.quiz.mianyang_quiz"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23.x 要求 compileSdk 37；Flutter 3.50 的默认值是 36，
+    // 这里必须显式抬上去（本机与 CI 都要装 Android SDK 37）。
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications 10+ 需要 core library desugaring（即使只显示通知）。
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -42,6 +46,8 @@ android {
         // 代价：不再支持 Android 7.x 及以下（API 26 = Android 8.0，2017 年）。
         minSdk = maxOf(flutter.minSdkVersion, 26)
         targetSdk = flutter.targetSdkVersion
+        // flutter_local_notifications 的通知调度依赖 multidex（见插件 README）。
+        multiDexEnabled = true
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
@@ -78,6 +84,11 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // 与 compileOptions.isCoreLibraryDesugaringEnabled 配套；版本按插件 README。
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {

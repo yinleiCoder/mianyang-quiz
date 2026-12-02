@@ -7,8 +7,11 @@
 import 'dart:async';
 
 import 'package:mianyang_quiz/widgets/app_lottie.dart';
+import 'package:mianyang_quiz/pages/home/widgets/checkin_today_circle.dart';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   AppLottie.debugPauseAnimations = true;
+  // 今日签到圆圈是无限呼吸动画；不暂停的话任何 pumpAndSettle 都会超时。
+  CheckinTodayCircle.debugPauseAnimations = true;
   await testMain();
 }

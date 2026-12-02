@@ -97,6 +97,7 @@ void main() {
             ChangeNotifierProvider(
               create: (_) => FavoriteStore(FavoriteRepository(client)),
             ),
+            ChangeNotifierProvider(create: (_) => BankPrefsStore()),
           ],
           child: MaterialApp.router(
             theme: AppTheme.light(),
@@ -125,9 +126,7 @@ void main() {
     expect(find.byType(AccuracyChip), findsNothing);
 
     // 统计回来后补上标签
-    lists.accuracy.complete({
-      'q1': (attempts: 10, correct: 2),
-    });
+    lists.accuracy.complete({'q1': (attempts: 10, correct: 2)});
     await tester.pumpAndSettle();
 
     expect(find.byType(AccuracyChip), findsOneWidget);

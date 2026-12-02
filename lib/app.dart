@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/bootstrap.dart';
 import 'package:mianyang_quiz/router/router.dart';
+import 'package:mianyang_quiz/session_device_guard.dart';
 import 'package:mianyang_quiz/session_scoped_reset.dart';
 import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/values/values.dart';
@@ -97,6 +98,7 @@ class _MianyangQuizAppState extends State<MianyangQuizApp> {
                 Provider.value(value: deps.questionPdfService),
                 // 考试作答的本机暂存：不是 Store，只是页面要按依赖注入取到的服务
                 Provider.value(value: deps.examDraftService),
+                Provider.value(value: deps.deviceService),
                 ChangeNotifierProvider.value(value: deps.sfxService),
                 // 跨页状态：只有这四个进全局
                 ChangeNotifierProvider.value(value: deps.authStore),
@@ -105,11 +107,15 @@ class _MianyangQuizAppState extends State<MianyangQuizApp> {
                 ChangeNotifierProvider.value(value: deps.practiceDraftStore),
                 // 练习偏好（答对后自动跳题）：组卷页写、练习页读
                 ChangeNotifierProvider.value(value: deps.practicePrefsStore),
+                // 题库浏览偏好（每页题数）：设置页写、题库页读
+                ChangeNotifierProvider.value(value: deps.bankPrefsStore),
                 // 打卡（首页打卡区）与版本更新（启动弹窗 / 我的页红点）
                 ChangeNotifierProvider.value(value: deps.checkinStore),
                 ChangeNotifierProvider.value(value: deps.updateStore),
                 // 外观偏好（主题色 + 明暗）：改了要整棵树重画，必然进全局
                 ChangeNotifierProvider.value(value: deps.themeStore),
+                // 学习提醒（开关 + 每日时间），设置页读写
+                ChangeNotifierProvider.value(value: deps.reminderStore),
               ],
               // MaterialApp 必须在这里**用 Provider 之下的 context 构建**：
               // 外观偏好一变就要换 theme/themeMode 重建主题。拿上面那个 context 直接读
@@ -118,14 +124,16 @@ class _MianyangQuizAppState extends State<MianyangQuizApp> {
                 builder: (context) {
                   final appearance = context.watch<ThemeStore>();
                   return SessionScopedReset(
-                    child: MaterialApp.router(
-                      title: _appTitle,
-                      theme: AppTheme.light(seed: appearance.seed),
-                      darkTheme: AppTheme.dark(seed: appearance.seed),
-                      // 映射到 Flutter 的 ThemeMode 只在这一处发生（Store 那边是 UI 无关的枚举）
-                      themeMode: appearance.mode.flutter,
-                      routerConfig: router,
-                      debugShowCheckedModeBanner: false,
+                    child: SessionDeviceGuard(
+                      child: MaterialApp.router(
+                        title: _appTitle,
+                        theme: AppTheme.light(seed: appearance.seed),
+                        darkTheme: AppTheme.dark(seed: appearance.seed),
+                        // 映射到 Flutter 的 ThemeMode 只在这一处发生（Store 那边是 UI 无关的枚举）
+                        themeMode: appearance.mode.flutter,
+                        routerConfig: router,
+                        debugShowCheckedModeBanner: false,
+                      ),
                     ),
                   );
                 },

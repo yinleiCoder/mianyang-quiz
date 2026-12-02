@@ -1,5 +1,10 @@
-// 「我的」页沉浸式头部：SliverAppBar、黑渐变、无背景时的熊猫封面（2026-12-01）。
+// 「我的」页沉浸式头部：SliverAppBar、黑渐变、无背景时的熊猫封面；
+// 2026-12-02 起还包括收起态：换软件背景色、显示用户名。
+//
+// 收起态的口径来自用户反馈：滚动后在 Android 上 AppBar 折成一条黑带很丑。
+// 这里钉住三件事：展开高度降下来了、收起后前景/状态栏换成深色、标题在收起后可见。
 
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +20,8 @@ void main() {
     expect(find.byType(SliverAppBar), findsOneWidget);
     // 2026-12-01 用户口径：AppBar 里不写「我的」。
     expect(find.text('我的'), findsNothing);
-    expect(find.text('张三'), findsOneWidget);
+    // 姓名出现两次：封面底部的大字 + 收起态的标题（此刻透明度 0）。
+    expect(find.text('张三'), findsNWidgets(2));
     expect(find.text('绵阳职校'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('profile-cover-gradient')),
@@ -25,9 +31,41 @@ void main() {
     expect(find.byType(AppPanda), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('头部高度已收矮，收起后前景变深色并显示用户名', (tester) async {
+    final controller = await _pump(tester);
+    final theme = AppTheme.light();
+    final scheme = theme.colorScheme;
+
+    final expanded = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
+    expect(
+      expanded.expandedHeight,
+      ProfileSliverHeader.expandedHeight,
+      reason: '340 在 Android 上占屏近 1/3，2026-12-02 收到 260',
+    );
+    // 展开态压在封面上：前景是白色，状态栏图标用浅色。
+    expect(expanded.foregroundColor, Colors.white);
+    expect(expanded.systemOverlayStyle, SystemUiOverlayStyle.light);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pump();
+
+    final collapsed = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
+    expect(
+      collapsed.foregroundColor,
+      scheme.onSurface,
+      reason: '收起后是软件背景色，前景必须换成深色，否则白字白底看不见',
+    );
+    expect(
+      collapsed.systemOverlayStyle,
+      SystemUiOverlayStyle.dark,
+      reason: '收起后状态栏压在浅色底上，图标要换成深色',
+    );
+    expect(controller.offset, greaterThan(0));
+  });
 }
 
-Future<void> _pump(WidgetTester tester) async {
+Future<ScrollController> _pump(WidgetTester tester) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -39,6 +77,9 @@ Future<void> _pump(WidgetTester tester) async {
     identity: 'student',
   );
 
+  final controller = ScrollController();
+  addTearDown(controller.dispose);
+
   await tester.pumpWidget(
     ScreenUtilInit(
       designSize: const Size(390, 844),
@@ -48,6 +89,7 @@ Future<void> _pump(WidgetTester tester) async {
         theme: AppTheme.light(),
         home: Scaffold(
           body: CustomScrollView(
+            controller: controller,
             slivers: [
               ProfileSliverHeader(
                 profile: profile,
@@ -56,7 +98,10 @@ Future<void> _pump(WidgetTester tester) async {
                 uploading: false,
                 onPickBackground: () {},
                 onSettings: () {},
+                controller: controller,
               ),
+              // 没有可滚内容时滚不动，折叠就用不上力。
+              const SliverToBoxAdapter(child: SizedBox(height: 1200)),
             ],
           ),
         ),
@@ -64,4 +109,5 @@ Future<void> _pump(WidgetTester tester) async {
     ),
   );
   await tester.pump();
+  return controller;
 }

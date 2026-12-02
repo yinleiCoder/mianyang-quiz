@@ -126,11 +126,7 @@ class LearningRepository {
     try {
       final data = await _client.rpc<Map<String, dynamic>>(
         'my_recommended_practice',
-        params: {
-          'p_limit': limit,
-          'p_node_id': nodeId,
-          'p_mode': mode,
-        },
+        params: {'p_limit': limit, 'p_node_id': nodeId, 'p_mode': mode},
       );
       return LearningPlan.fromJson(data);
     } catch (error) {
@@ -151,6 +147,9 @@ class _KeyedCache<T> {
   final Map<String, DateTime> _at = {};
   final Map<String, Future<T>> _inflight = {};
 
+  /// 清空次数。登录用户换人时 clear() 会 +1，晚到的旧请求据此不再写缓存。
+  int _generation = 0;
+
   Future<T> fetch(String key, Future<T> Function() load) {
     final at = _at[key];
     if (at != null && _values.containsKey(key)) {
@@ -160,16 +159,32 @@ class _KeyedCache<T> {
     }
     final pending = _inflight[key];
     if (pending != null) return pending;
-    final future = load().then((result) {
-      _values[key] = result;
-      _at[key] = DateTime.now();
-      return result;
-    }).whenComplete(() => _inflight.remove(key));
+    final generation = _generation;
+    final future = load()
+        .then((result) {
+          // 登出/换账号（clear）之后才回来的旧请求不能写进缓存：
+          // 缓存 key 是 'self|90' 这种账号无关的值，写进来会让下一个账号
+          // 在 8 分钟内直接读到上一个人的画像。
+          if (generation == _generation) {
+            _values[key] = result;
+            _at[key] = DateTime.now();
+          }
+          return result;
+        })
+        // ⚠ 回调必须是**块体**，不能写成 `=> _inflight.remove(key)`：
+        // remove 返回的是被移除的那个 Future（就是 future 自己），
+        // 而 whenComplete 会**等回调返回的 Future 完成**才让 future 完成 ——
+        // 自己等自己，future 永远不会结束。表现是 RPC 已经 200、缓存也写进去了，
+        // 调用方却一直停在加载态（2026-12-02 首页学习画像"一直在加载"的根因）。
+        .whenComplete(() {
+          _inflight.remove(key);
+        });
     _inflight[key] = future;
     return future;
   }
 
   void clear() {
+    _generation++;
     _values.clear();
     _at.clear();
     _inflight.clear();

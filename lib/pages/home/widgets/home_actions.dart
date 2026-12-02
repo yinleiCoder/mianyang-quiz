@@ -70,7 +70,9 @@ class HomeActions extends StatelessWidget {
         //（用户要求：底部导航不要 AI 答疑）——窄屏从这里进，宽屏侧栏仍然有它。
         slug: 'ai',
         label: 'AI 答疑',
-        panda: AppPandas.wave,
+        // 2026-12-02 用户反馈：与「AI 学习路径」的沉思熊猫看感重复。
+        // 换成本页未使用的「开心」，让六个入口一眼能区分。
+        panda: AppPandas.happy,
         // go 而不是 push：AI 答疑是底部导航的一个**分支**，切过去而不是叠一层
         //（push 会在它上面再压一个同样的页面，返回时要按两次）
         onTap: () => context.go(AppRoutes.aiPath),

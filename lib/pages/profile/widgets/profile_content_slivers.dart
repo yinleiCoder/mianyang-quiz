@@ -43,20 +43,19 @@ class ProfileContentSlivers extends StatelessWidget {
         ProfileIntroCard(profile: profile),
         SizedBox(height: gapXl),
       ],
-      if (identity == Identity.student) ...[
-        const SectionHeader(title: '学习与成长'),
-        const ProfileLearningGroup(),
-        SizedBox(height: gapXl),
-      ],
       // 2026-11-30 重排：同组按钮共用一个圆角 border；原理卡与学习计划入口移除，
       // 外观/目标数等偏好统一放进设置页。
-      const SectionHeader(title: '账号与身份'),
       ProfileAccountGroup(
         profile: profile,
         requesting: requesting,
         onRequestTeacher: onRequestTeacher,
       ),
       SizedBox(height: gapXl),
+      if (identity == Identity.student) ...[
+        const SectionHeader(title: '学习与成长'),
+        const ProfileLearningGroup(),
+        SizedBox(height: gapXl),
+      ],
       const SectionHeader(title: '支持与工具'),
       const ProfileSupportGroup(),
       SizedBox(height: gapXl),

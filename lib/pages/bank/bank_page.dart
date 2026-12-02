@@ -22,6 +22,7 @@ import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/pages/bank/bank_loader.dart';
 import 'package:mianyang_quiz/pages/bank/bank_reference.dart';
 import 'package:mianyang_quiz/pages/bank/bank_selection.dart';
+import 'package:mianyang_quiz/pages/bank/bank_start_picked.dart';
 import 'package:mianyang_quiz/pages/bank/widgets/bank_filter_sheet.dart';
 import 'package:mianyang_quiz/pages/bank/widgets/bank_view.dart';
 import 'package:provider/provider.dart';
@@ -34,11 +35,12 @@ class BankPage extends StatefulWidget {
 }
 
 class _BankPageState extends State<BankPage> {
-  static const _pageSize = 10;
-
   QuestionFilter _filter = const QuestionFilter();
   int _page = 1;
   AsyncValue<QuestionPage> _state = const AsyncLoading();
+
+  /// 每页题数偏好（设置页可改）：值变了要回到第一页重取，见 [_onPageSizeChanged]。
+  late final BankPrefsStore _bankPrefs = context.read<BankPrefsStore>();
 
   /// 全站作答统计（question_id → 作答/答对）。缺项 = 这道题还没人做过，不是错误。
   Map<String, QuestionAccuracy> _accuracy = const {};
@@ -65,7 +67,15 @@ class _BankPageState extends State<BankPage> {
   @override
   void initState() {
     super.initState();
+    _bankPrefs.addListener(_onPageSizeChanged);
     _bootstrap();
+  }
+
+  /// 设置页改了每页题数：原来的第 N 页已不对应同一批题，回到第一页重取。
+  /// 本页在 IndexedStack 里不随切分支销毁，所以必须监听（Store 只在真的变了时通知）。
+  void _onPageSizeChanged() {
+    setState(() => _page = 1);
+    _load();
   }
 
   Future<void> _bootstrap() async {
@@ -82,13 +92,18 @@ class _BankPageState extends State<BankPage> {
   Future<QuestionPage> _fetchPage() => _loader.fetchPage(
     filter: _filter,
     page: _page,
-    pageSize: _pageSize,
+    pageSize: _bankPrefs.pageSize,
     nodes: _ref.nodes,
   );
 
-  Future<void> _load() async {
+  /// 取当前这一页。
+  ///
+  /// [refresh] = 下拉刷新：**不切到加载态**——RefreshIndicator 自己会转圈，
+  /// 再 setState(AsyncLoading) 会把用户正看着的内容整块换成居中转圈。
+  /// 刷新失败也只提示、保留原内容（与 PagedListState.loadMore 同一口径）。
+  Future<void> _load({bool refresh = false}) async {
     final id = ++_loadId;
-    setState(() => _state = const AsyncLoading());
+    if (!refresh) setState(() => _state = const AsyncLoading());
     try {
       final page = await _fetchPage();
       if (!mounted || id != _loadId) return;
@@ -99,35 +114,23 @@ class _BankPageState extends State<BankPage> {
       unawaited(_loadAccuracy(id, page));
     } on AppException catch (error) {
       if (!mounted || id != _loadId) return;
-      setState(() => _state = AsyncFailure(error));
+      if (!refresh) {
+        setState(() => _state = AsyncFailure(error));
+        return;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
+
+  /// 下拉刷新入口（口径见 [_load] 的 refresh 参数）。
+  Future<void> _refresh() => _load(refresh: true);
 
   /// 补取当前这一页的全站统计。失败在仓储里已降级成空表，不会冒泡到这里。
   Future<void> _loadAccuracy(int id, QuestionPage page) async {
     final accuracy = await _loader.fetchAccuracy(page);
     if (!mounted || id != _loadId) return;
     setState(() => _accuracy = accuracy);
-  }
-
-  /// 下拉刷新：重查当前这一页，**不切到加载态**。
-  ///
-  /// RefreshIndicator 自己会转圈；这里再 setState(AsyncLoading) 会把列表换成居中转圈，
-  /// 用户正看着的内容整块消失——下拉刷新最不该有的表现。
-  /// 失败也只提示、保留原内容（与 PagedListState.loadMore 同一口径）。
-  Future<void> _refresh() async {
-    final id = ++_loadId;
-    try {
-      final page = await _fetchPage();
-      if (!mounted || id != _loadId) return;
-      setState(() => _state = AsyncData(page));
-      unawaited(_loadAccuracy(id, page));
-    } on AppException catch (error) {
-      if (!mounted || id != _loadId) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.message)));
-    }
   }
 
   void _applyFilter(QuestionFilter filter) {
@@ -157,19 +160,11 @@ class _BankPageState extends State<BankPage> {
     _applyFilter(picked);
   }
 
-  /// 带着勾选的题去组卷页。**不在本页直接开练**：开练那一步（等看板、处理进行中的
-  /// 会话、今天练完了的重试）在组卷页那一侧，而 pages/bank 不准 import
-  /// pages/compose（跨模块复用必须上提，见 AGENTS.md 二）。
-  /// 顺带也让教师在组卷页确认一遍"这次只讲这 N 道"，再按开始。
-  void _startPicked(List<String> questionIds) {
-    final draft = context.read<PracticeDraftStore>();
-    draft.setMode(PracticeMode.sequential);
-    draft.setPickedQuestions(questionIds);
-    context.push(AppRoutes.composePath);
-  }
+  void _startPicked(List<String> ids) => startPickedPractice(context, ids);
 
   @override
   void dispose() {
+    _bankPrefs.removeListener(_onPageSizeChanged);
     _selection.dispose();
     super.dispose();
   }
@@ -182,7 +177,7 @@ class _BankPageState extends State<BankPage> {
     reference: _ref,
     total: _state.valueOrNull?.total ?? 0,
     page: _page,
-    pageSize: _pageSize,
+    pageSize: _bankPrefs.pageSize,
     selection: _selection,
     onOpenSheet: _openSheet,
     onClearFilter: _clearFilter,

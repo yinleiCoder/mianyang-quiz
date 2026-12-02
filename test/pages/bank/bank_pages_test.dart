@@ -35,7 +35,12 @@ void main() {
   testWidgets('题库页：桌面 1280×800 下铺满窗口宽度且无布局异常', (tester) async {
     // 桌面端关掉线性缩放（与 bootstrap 一致），否则 1280 宽会被放大 3.3 倍，
     // 那种"炸"是测试环境特有的，不是真实桌面端的样子。
-    await _pump(tester, const Size(1280, 800), AppRoutes.bankPath, desktop: true);
+    await _pump(
+      tester,
+      const Size(1280, 800),
+      AppRoutes.bankPath,
+      desktop: true,
+    );
 
     expect(tester.takeException(), isNull);
     // 「题库」这个页面标题已被刻意去掉（见 bank_header.dart 文件头），
@@ -48,10 +53,7 @@ void main() {
     final content = find
         .ancestor(of: find.text('筛选'), matching: find.byType(Column))
         .last;
-    expect(
-      tester.getSize(content).width,
-      1280 - AppMetrics.pagePadding * 2,
-    );
+    expect(tester.getSize(content).width, 1280 - AppMetrics.pagePadding * 2);
   });
 
   testWidgets('题目详情页：取不到题目时给出重试而不是白屏', (tester) async {
@@ -93,9 +95,7 @@ Future<void> _pump(
       enableScaleText: desktop ? _noScale : null,
       builder: (context, child) => MultiProvider(
         providers: [
-          Provider<SubjectRepository>(
-            create: (_) => SubjectRepository(client),
-          ),
+          Provider<SubjectRepository>(create: (_) => SubjectRepository(client)),
           Provider<QuestionRepository>(
             create: (_) => QuestionRepository(client),
           ),
@@ -105,6 +105,7 @@ Future<void> _pump(
           ChangeNotifierProvider(
             create: (_) => FavoriteStore(FavoriteRepository(client)),
           ),
+          ChangeNotifierProvider(create: (_) => BankPrefsStore()),
         ],
         child: MaterialApp.router(
           theme: AppTheme.light(),
