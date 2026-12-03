@@ -3,7 +3,8 @@
 // 为什么是 pdf + printing 这两个包：Flutter 没有内置的打印/PDF 能力，这是事实标准组合，
 // 且 printing 覆盖本客户端的两个目标平台（Android / Windows）。
 //
-// **中文字体：读系统字体文件，不联网**——为什么、候选怎么排，见 pdf_cjk_font.dart。
+// **中文字体：随包内置的 GB2312 子集 + 系统字体兜底，不联网**——为什么、怎么排，
+// 见 pdf_cjk_font.dart。西文标题/数字走内置 Helvetica，中文逐字走子集兜底。
 //
 // **v1 只排文字**：媒体块（插图/附件）不进 PDF。含图或有表格的题，请用网页端的打印页
 //（/print/question/<id>，浏览器排版什么都支持）。
@@ -17,16 +18,27 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-class QuestionPdfService {
-  pw.Font? _regular;
+import 'question_pdf_text.dart';
 
-  /// 字体只读一次，整个会话复用（读法见 pdf_cjk_font.dart）。
+class QuestionPdfService {
+  pw.Font? _cjk;
+
+  /// 中文字体只读一次，整个会话复用（读法见 pdf_cjk_font.dart）。
   ///
-  /// 系统里通常只有一个中文字重的 TTF，标题的粗体就用同一份（层级改由字号体现）。
-  Future<(pw.Font, pw.Font)> _fonts() async {
-    _regular ??= await PdfCjkFont.load();
-    return (_regular!, _regular!);
+  /// **西文用内置 Helvetica、中文走 fontFallback**：内置的 GB2312 子集被网页 PDF
+  /// 的断行手术把 U+002D 改成了零宽，不能让它渲染 ASCII（"MY-2026-01" 会少横杠）。
+  /// 中文逐字落到子集，英文/数字/符号走 Helvetica。粗体标题的汉字仍是常规字重，
+  /// 层级主要由字号体现——和原来的口径一致。
+  Future<(pw.Font, pw.Font, pw.Font)> _fonts() async {
+    _cjk ??= await PdfCjkFont.load();
+    return (pw.Font.helvetica(), pw.Font.helveticaBold(), _cjk!);
   }
+
+  /// U+2010/U+2011 统一折回 ASCII '-'：子集里这两个码点与 U+002D 共用零宽字形，
+  /// 直接交给 fontFallback 会印成空白。折回后由 Helvetica 正常渲染。
+  static String _printable(String text) => text
+      .replaceAll(String.fromCharCode(0x2010), '-')
+      .replaceAll(String.fromCharCode(0x2011), '-');
 
   /// 直接打印一道题（拼元信息 → 生成 PDF → 交给系统打印对话框，在那儿可另存为 PDF）。
   ///
@@ -62,9 +74,14 @@ class QuestionPdfService {
     required String qtype,
     required QuestionContent content,
   }) async {
-    final (regular, bold) = await _fonts();
+    final (latin, latinBold, cjk) = await _fonts();
     final doc = pw.Document(
-      theme: pw.ThemeData.withFont(base: regular, bold: bold),
+      theme: pw.ThemeData.withFont(
+        base: latin,
+        bold: latinBold,
+        // 中文逐字兜底：Helvetica 没有的码点才落到这里
+        fontFallback: [cjk],
+      ),
     );
 
     doc.addPage(
@@ -73,7 +90,7 @@ class QuestionPdfService {
         margin: const pw.EdgeInsets.all(32),
         build: (context) => [
           pw.Text(
-            title,
+            _printable(title),
             style: const pw.TextStyle(
               fontSize: 16,
               fontWeight: pw.FontWeight.bold,
@@ -81,7 +98,7 @@ class QuestionPdfService {
           ),
           pw.SizedBox(height: 4),
           pw.Text(
-            meta,
+            _printable(meta),
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
           ),
           pw.Divider(color: PdfColors.grey400),
@@ -107,7 +124,7 @@ class QuestionPdfService {
     int? number,
   }) {
     final out = <pw.Widget>[];
-    final stem = content.stem.plainText.trim();
+    final stem = _printable(content.stem.plainText.trim());
     if (stem.isNotEmpty) {
       out.add(
         pw.Paragraph(
@@ -121,7 +138,7 @@ class QuestionPdfService {
         pw.Padding(
           padding: const pw.EdgeInsets.only(left: 12, top: 2),
           child: pw.Text(
-            '${option.key}. ${option.plainText.trim()}',
+            '${option.key}. ${_printable(option.plainText.trim())}',
             style: const pw.TextStyle(fontSize: 11),
           ),
         ),
@@ -133,7 +150,7 @@ class QuestionPdfService {
         pw.Padding(
           padding: const pw.EdgeInsets.only(top: 4),
           child: pw.Text(
-            '答案：$answer',
+            '答案：${_printable(answer)}',
             style: const pw.TextStyle(
               fontSize: 11,
               fontWeight: pw.FontWeight.bold,
@@ -142,7 +159,7 @@ class QuestionPdfService {
         ),
       );
     }
-    final analysis = content.analysis.plainText.trim();
+    final analysis = _printable(content.analysis.plainText.trim());
     if (analysis.isNotEmpty) {
       out.add(
         pw.Padding(
@@ -178,15 +195,3 @@ class QuestionPdfService {
     return out;
   }
 }
-
-/// 标准答案 → 一行可打印文本；没有答案返回 null（不印「答案：」空行）。
-String? answerText(ServerAnswer? answer) => switch (answer) {
-  null => null,
-  ChoiceServerAnswer(:final keys) => keys.isEmpty ? null : keys.join(''),
-  TrueFalseServerAnswer(:final value) => value ? '对' : '错',
-  BlankServerAnswer(:final values) =>
-    values.where((v) => v.trim().isNotEmpty).join(' / ').trim().isEmpty
-        ? null
-        : values.where((v) => v.trim().isNotEmpty).join(' / '),
-  TextServerAnswer(:final samples) => samples.isEmpty ? null : samples.first,
-};

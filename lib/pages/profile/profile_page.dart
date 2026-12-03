@@ -20,9 +20,8 @@ import 'package:mianyang_quiz/apis/apis.dart';
 import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/pages/profile/widgets/confirm_dialog.dart';
 import 'package:mianyang_quiz/pages/profile/widgets/profile_background_picker.dart';
-import 'package:mianyang_quiz/pages/profile/widgets/profile_content_slivers.dart';
+import 'package:mianyang_quiz/pages/profile/widgets/profile_body.dart';
 import 'package:mianyang_quiz/pages/profile/widgets/profile_loading_scaffold.dart';
-import 'package:mianyang_quiz/pages/profile/widgets/profile_sliver_header.dart';
 import 'package:provider/provider.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -166,32 +165,27 @@ class _ProfilePageState extends State<ProfilePage> {
     // （_busy 置位一次、复位一次）。watch 整店会让整张资料页跟着重建，
     // 而这里真正依赖的只有 profile 本身。
     final profile = context.select<AuthStore, Profile?>((auth) => auth.profile);
+    // 设置页改完「固定头部」要立刻按新布局重画（本机偏好，存在 SharedPreferences）。
+    final pinHeader = context.select<ProfilePrefsStore, bool>(
+      (prefs) => prefs.pinHeader,
+    );
 
     if (profile == null) {
       return ProfileLoadingScaffold(onSettings: _openSettings);
     }
 
-    return Scaffold(
-      body: CustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          ProfileSliverHeader(
-            profile: profile,
-            schoolName: _schoolName(profile.schoolId),
-            localBackgroundPath: _localBackgroundPath,
-            uploading: _backgroundUploading,
-            onPickBackground: _pickBackground,
-            onSettings: _openSettings,
-            controller: _scrollController,
-          ),
-          ProfileContentSlivers(
-            profile: profile,
-            requesting: _requesting,
-            onRequestTeacher: _requestTeacher,
-            onSignOut: _signOut,
-          ),
-        ],
-      ),
+    return ProfileBody(
+      profile: profile,
+      schoolName: _schoolName(profile.schoolId),
+      localBackgroundPath: _localBackgroundPath,
+      uploading: _backgroundUploading,
+      onPickBackground: _pickBackground,
+      onSettings: _openSettings,
+      pinHeader: pinHeader,
+      controller: _scrollController,
+      requesting: _requesting,
+      onRequestTeacher: _requestTeacher,
+      onSignOut: _signOut,
     );
   }
 }

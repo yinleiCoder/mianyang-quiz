@@ -41,6 +41,9 @@ class _QuestionDetailPageState extends State<QuestionDetailPage> {
   int _accuracyAttempts = 0;
   int _accuracyCorrect = 0;
 
+  /// 打印生成/系统对话框期间禁用按钮：连续点会生成两份 PDF、开两个对话框。
+  bool _printing = false;
+
   @override
   void initState() {
     super.initState();
@@ -120,11 +123,13 @@ class _QuestionDetailPageState extends State<QuestionDetailPage> {
     setState(() => _myReport = myReport);
   }
 
-  /// 打印这道题。中文字体从**系统字体文件**读（见 QuestionPdfService 文件头），
-  /// 读不到就明确告诉用户，而不是印出一片空白、也不是卡住不响应。
+  /// 打印这道题。中文字体优先读系统字体、读不到用随包内置的子集
+  /// （见 QuestionPdfService 文件头）。读不到就明确告诉用户，而不是印出一片空白。
   Future<void> _print() async {
+    if (_printing) return;
     final detail = _state.valueOrNull;
     if (detail == null) return;
+    setState(() => _printing = true);
     try {
       await context.read<QuestionPdfService>().printQuestion(
         title: '题目打印',
@@ -134,10 +139,10 @@ class _QuestionDetailPageState extends State<QuestionDetailPage> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('生成 PDF 失败：这台电脑上没找到可用的中文字体（需要 simhei/msyh 这类字体）'),
-        ),
+        const SnackBar(content: Text('生成 PDF 失败：中文字体加载失败，请重试或反馈给管理员')),
       );
+    } finally {
+      if (mounted) setState(() => _printing = false);
     }
   }
 
@@ -172,7 +177,7 @@ class _QuestionDetailPageState extends State<QuestionDetailPage> {
           Semantics(
             container: true,
             child: IconButton(
-              onPressed: _print,
+              onPressed: _printing ? null : _print,
               tooltip: '打印',
               icon: const Icon(Icons.print_outlined),
             ),

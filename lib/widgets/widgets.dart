@@ -88,6 +88,7 @@ export 'subject_tree_branch.dart';
 export 'subject_tree_sheet.dart';
 export 'submit_answer_intent.dart';
 export 'synced_page_view.dart';
+export 'tap_gate.dart';
 export 'true_false_input_view.dart';
 export 'unfocus_text_input.dart';
 export 'user_avatar.dart';

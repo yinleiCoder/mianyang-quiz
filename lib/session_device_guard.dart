@@ -6,7 +6,8 @@
 //
 // 职责：
 //   · 已登录时注册当前会话（设备名/平台/版本 + last_seen_at）；
-//   · 回前台立刻心跳，前台每 5 分钟一次；
+//   · 回前台立刻心跳，前台每 60 秒一次（2026-12-03 从 5 分钟收紧：被踢后
+//     5 分钟才反应，用户以为"没有反应"）；
 //   · RPC 返回 false = 会话已被其他设备在「登录设备管理」里删除 → 本地登出。
 //
 // RPC 异常（断网、迁移未执行）一律静默：设备管理是辅助能力，不该影响刷题。
@@ -29,7 +30,7 @@ class SessionDeviceGuard extends StatefulWidget {
 
 class _SessionDeviceGuardState extends State<SessionDeviceGuard>
     with WidgetsBindingObserver {
-  static const _heartbeat = Duration(minutes: 5);
+  static const _heartbeat = Duration(minutes: 1);
 
   late final AuthStore _auth;
   late final DeviceService _devices;

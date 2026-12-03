@@ -27,6 +27,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = PracticePrefsStore();
     final bankPrefs = BankPrefsStore();
+    final profilePrefs = ProfilePrefsStore();
     final sound = SfxService();
     final checkin = CheckinStore(_FakeCheckinRepository());
 
@@ -37,6 +38,9 @@ void main() {
           providers: [
             ChangeNotifierProvider<PracticePrefsStore>.value(value: prefs),
             ChangeNotifierProvider<BankPrefsStore>.value(value: bankPrefs),
+            ChangeNotifierProvider<ProfilePrefsStore>.value(
+              value: profilePrefs,
+            ),
             ChangeNotifierProvider<SfxService>.value(value: sound),
             ChangeNotifierProvider<CheckinStore>.value(value: checkin),
           ],
@@ -61,6 +65,13 @@ void main() {
     expect(find.text('登录设备管理'), findsOneWidget);
     expect(find.text('题库分页数'), findsOneWidget);
     expect(find.text('题库列表每页 10 道题 · 点击调整'), findsOneWidget);
+    // 「我的」页固定头部：默认关，点一下写进本机偏好
+    expect(find.text('「我的」页固定头部'), findsOneWidget);
+    final pinTile = find.widgetWithText(SwitchListTile, '「我的」页固定头部');
+    expect(tester.widget<SwitchListTile>(pinTile).value, isFalse);
+    await tester.tap(pinTile);
+    await tester.pump();
+    expect(profilePrefs.pinHeader, isTrue);
 
     final shuffle = find.widgetWithText(SwitchListTile, '打乱选项顺序');
     expect(tester.widget<SwitchListTile>(shuffle).value, isFalse);

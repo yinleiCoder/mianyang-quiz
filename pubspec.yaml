@@ -136,6 +136,9 @@ flutter:
     - assets/svgs/
     # 答题音效（程序合成，见 data/services/sfx_service.dart 文件头）
     - assets/sounds/
+    # PDF 中文字体（2026-12-03）：网页端 public/fonts 的 GB2312 子集，
+    # 手机系统字体多是 .ttc、pdf 包读不了，必须内置一份。
+    - assets/fonts/
 
 # 应用图标：源图 assets/app_icon.png（由 assets/mianyang.svg 渲染而来，见 AGENTS.md 第七节）。
 # 改图标 = 换源图 + `dart run flutter_launcher_icons`，Windows 的 .ico 与 Android 的各档

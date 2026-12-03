@@ -109,7 +109,20 @@ class ReminderStore extends ChangeNotifier {
     }
   }
 
-  Future<void> sendTest() => _notifications.showTest();
+  /// 发测试提醒。权限/渠道被关时同步置 [permissionDenied]，
+  /// 让页面上的指引卡也跟着出现。
+  Future<TestReminderResult> sendTest() async {
+    final result = await _notifications.showTest();
+    if (result == TestReminderResult.permissionDenied ||
+        result == TestReminderResult.channelDisabled) {
+      _permissionDenied = true;
+      notifyListeners();
+    } else if (result == TestReminderResult.sent) {
+      _permissionDenied = false;
+      notifyListeners();
+    }
+    return result;
+  }
 
   Future<void> _writeBool(String key, bool value) async {
     try {

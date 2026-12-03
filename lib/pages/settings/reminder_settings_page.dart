@@ -14,6 +14,7 @@ import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/settings/widgets/reminder_cards.dart';
+import 'package:mianyang_quiz/pages/settings/widgets/reminder_test_button.dart';
 import 'package:provider/provider.dart';
 
 class ReminderSettingsPage extends StatelessWidget {
@@ -77,17 +78,7 @@ class _ReminderForm extends StatelessWidget {
           buildReminderPermissionDeniedCard(context),
         ],
         SizedBox(height: AppMetrics.gapLg.r),
-        OutlinedButton.icon(
-          onPressed: () async {
-            await store.sendTest();
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('已发送测试提醒；没看到请检查系统通知权限')),
-            );
-          },
-          icon: const Icon(Icons.notifications_active_outlined),
-          label: const Text('发送测试提醒'),
-        ),
+        ReminderTestButton(store: store),
         SizedBox(height: AppMetrics.gapLg.r),
         Text(
           '提醒由本机系统调度，不经过服务器；App 没在运行也能收到。\n'

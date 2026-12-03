@@ -17,6 +17,16 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+/// 「发送测试提醒」的结果：页面据此说清是权限、渠道还是插件失败，
+/// 而不是一律弹「已发送，没看到请检查权限」。
+enum TestReminderResult {
+  sent,
+  unsupported,
+  permissionDenied,
+  channelDisabled,
+  failed,
+}
+
 class NotificationService {
   NotificationService({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -53,7 +63,9 @@ class NotificationService {
     tz.setLocalLocation(tz.getLocation(info.identifier));
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // 专用纯白剪影；不要用 @mipmap/ic_launcher（自适应图标在部分 OEM 上当
+        // 通知小图标会不显示或只剩一个白方块）
+        android: AndroidInitializationSettings('ic_stat_study'),
       ),
     );
     _initialized = true;
@@ -64,13 +76,14 @@ class NotificationService {
   Future<bool> requestPermission() async {
     if (!supported) return false;
     await initialize();
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    final result = await android?.requestNotificationsPermission();
+    final result = await _android?.requestNotificationsPermission();
     return result ?? true;
   }
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
 
   /// 每天 [hour]:[minute] 重复；今天已过则从明天开始。
   ///
@@ -104,14 +117,43 @@ class NotificationService {
     await _plugin.cancel(id: dailyReminderId);
   }
 
-  Future<void> showTest() async {
-    if (!await initialize()) return;
-    await _plugin.show(
-      id: testReminderId,
-      title: '学习提醒',
-      body: '测试通知：提醒时间设置成功。',
-      notificationDetails: _details,
-    );
+  /// 发一条测试通知，并把"为什么没发出去"说清楚。
+  ///
+  /// 2026-12-03 真机反馈：页面先弹了「已发送」，但用户根本没收到——原来这里既
+  /// 没申请 Android 13+ 的运行时权限，也不看应用级开关/渠道状态，`show()` 在没有
+  /// 权限时会静默失败。现在先申请权限、再查开关与「学习提醒」渠道，结果交给页面。
+  Future<TestReminderResult> showTest() async {
+    if (!supported) return TestReminderResult.unsupported;
+    try {
+      if (!await initialize()) return TestReminderResult.unsupported;
+      final android = _android;
+      // null = 旧系统没有这个运行时权限；false = 用户/系统关了
+      final granted = await android?.requestNotificationsPermission();
+      final enabled = await android?.areNotificationsEnabled();
+      if (granted == false || enabled == false) {
+        return TestReminderResult.permissionDenied;
+      }
+      // 应用级开关开着，但用户可能单独把「学习提醒」这个渠道关成「关闭」
+      final channels = await android?.getNotificationChannels();
+      if (channels != null) {
+        for (final channel in channels) {
+          if (channel.id == channelId &&
+              channel.importance == Importance.none) {
+            return TestReminderResult.channelDisabled;
+          }
+        }
+      }
+      await _plugin.show(
+        id: testReminderId,
+        title: '学习提醒',
+        body: '测试通知：提醒时间设置成功。',
+        notificationDetails: _details,
+      );
+      return TestReminderResult.sent;
+    } catch (_) {
+      // 插件/通道异常：页面提示"发送失败"，不再谎报成功
+      return TestReminderResult.failed;
+    }
   }
 }
 

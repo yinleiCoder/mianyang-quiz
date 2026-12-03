@@ -33,6 +33,7 @@ export 'profile_background_upload.dart';
 export 'question_credits.dart';
 export 'question_enricher.dart';
 export 'question_pdf_service.dart';
+export 'question_pdf_text.dart';
 export 'question_comment_repository.dart';
 export 'question_report_repository.dart';
 export 'question_repository.dart';

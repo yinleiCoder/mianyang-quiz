@@ -110,12 +110,28 @@ void main() {
     expect(fake.scheduled, isEmpty);
     expect(fake.permissionRequests, 0);
   });
+
+  test('测试提醒：权限被关时同步置 permissionDenied', () async {
+    final fake = _FakeNotifications(
+      testResult: TestReminderResult.permissionDenied,
+    );
+    final store = ReminderStore(fake, supported: true);
+
+    final result = await store.sendTest();
+
+    expect(result, TestReminderResult.permissionDenied);
+    expect(store.permissionDenied, isTrue);
+  });
 }
 
 class _FakeNotifications extends NotificationService {
-  _FakeNotifications({this.grant = true});
+  _FakeNotifications({
+    this.grant = true,
+    this.testResult = TestReminderResult.sent,
+  });
 
   final bool grant;
+  final TestReminderResult testResult;
   final List<(int, int)> scheduled = [];
   int cancels = 0;
   int permissionRequests = 0;
@@ -143,5 +159,5 @@ class _FakeNotifications extends NotificationService {
   }
 
   @override
-  Future<void> showTest() async {}
+  Future<TestReminderResult> showTest() async => testResult;
 }

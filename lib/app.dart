@@ -105,10 +105,10 @@ class _MianyangQuizAppState extends State<MianyangQuizApp> {
                 ChangeNotifierProvider.value(value: deps.dashboardStore),
                 ChangeNotifierProvider.value(value: deps.favoriteStore),
                 ChangeNotifierProvider.value(value: deps.practiceDraftStore),
-                // 练习偏好（答对后自动跳题）：组卷页写、练习页读
+                // 本机偏好：练习 / 题库分页 / 「我的」页头部是否固定
                 ChangeNotifierProvider.value(value: deps.practicePrefsStore),
-                // 题库浏览偏好（每页题数）：设置页写、题库页读
                 ChangeNotifierProvider.value(value: deps.bankPrefsStore),
+                ChangeNotifierProvider.value(value: deps.profilePrefsStore),
                 // 打卡（首页打卡区）与版本更新（启动弹窗 / 我的页红点）
                 ChangeNotifierProvider.value(value: deps.checkinStore),
                 ChangeNotifierProvider.value(value: deps.updateStore),

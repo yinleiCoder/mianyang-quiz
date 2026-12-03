@@ -80,8 +80,6 @@ class AppDependencies {
     deps.dashboardStore = DashboardStore(deps.statsRepository);
     deps.favoriteStore = FavoriteStore(deps.favoriteRepository);
     deps.practiceDraftStore = PracticeDraftStore();
-    deps.practicePrefsStore = PracticePrefsStore();
-    deps.bankPrefsStore = BankPrefsStore();
     deps.checkinStore = CheckinStore(deps.checkinRepository);
     deps.updateStore = UpdateStore(deps.appUpdateRepository);
     deps.themeStore = themeStore ?? ThemeStore();
@@ -147,11 +145,11 @@ class AppDependencies {
   late final FavoriteStore favoriteStore;
   late final PracticeDraftStore practiceDraftStore;
 
-  /// 练习偏好（答对后是否自动跳题）。存本机，跨会话记住。
-  late final PracticePrefsStore practicePrefsStore;
-
-  /// 题库浏览偏好（每页题数）。存本机，跨会话记住。
-  late final BankPrefsStore bankPrefsStore;
+  /// 本机显示偏好（跨会话记住）：练习 / 题库分页 / 「我的」页头部是否固定。
+  /// 三者不依赖仓储，直接在声明处建好。
+  final PracticePrefsStore practicePrefsStore = PracticePrefsStore();
+  final BankPrefsStore bankPrefsStore = BankPrefsStore();
+  final ProfilePrefsStore profilePrefsStore = ProfilePrefsStore();
 
   /// 每日打卡（首页打卡区、今日目标）与版本更新（启动弹窗、我的页红点）。
   late final CheckinStore checkinStore;
@@ -171,10 +169,11 @@ class AppDependencies {
     // 会话令牌在 Supabase.initialize 时已从本地恢复，RPC 自己会校验；
     // 首页 post-frame 的那次 refresh 与这里共享同一个 Future（见 DashboardStore）。
     dashboardStore.refresh(silent: true);
-    // 音效开关、练习偏好与题库分页数都存本地，启动时恢复一次（失败保持默认）
+    // 音效与上面三个本机偏好都存本地，启动时恢复一次（失败保持默认）
     sfxService.load();
     practicePrefsStore.load();
     bankPrefsStore.load();
+    profilePrefsStore.load();
     // 学习提醒要拿时区、建通知通道：平台通道在 runApp 之前不保证可用，
     // 所以放到首帧之后再恢复排期（读偏好本身是本地操作）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -189,6 +188,7 @@ class AppDependencies {
     practiceDraftStore.dispose();
     practicePrefsStore.dispose();
     bankPrefsStore.dispose();
+    profilePrefsStore.dispose();
     checkinStore.dispose();
     updateStore.dispose();
     themeStore.dispose();

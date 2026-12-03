@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/pages/profile/widgets/profile_backdrop.dart';
+import 'package:mianyang_quiz/pages/profile/widgets/profile_header_actions.dart';
 
 class ProfileSliverHeader extends StatefulWidget {
   const ProfileSliverHeader({
@@ -134,37 +135,11 @@ class _ProfileSliverHeaderState extends State<ProfileSliverHeader> {
         ),
       ),
       actions: [
-        // 两颗相邻 Tooltip 各包一层 Semantics(container: true)：Windows 无障碍桥
-        // 会把相邻 Tooltip 的语义节点并成一个，第二个气泡变成孤儿
-        //（flutter/flutter#197194，与 practice_icon_action 同一处理）。
-        Semantics(
-          container: true,
-          child: IconButton(
-            tooltip: '更换背景',
-            color: foreground,
-            onPressed: widget.uploading ? null : widget.onPickBackground,
-            icon: widget.uploading
-                ? SizedBox(
-                    width: 20.r,
-                    height: 20.r,
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: foreground,
-                      ),
-                    ),
-                  )
-                : const Icon(Icons.photo_camera_back_outlined),
-          ),
-        ),
-        Semantics(
-          container: true,
-          child: IconButton(
-            tooltip: '设置',
-            color: foreground,
-            onPressed: widget.onSettings,
-            icon: const Icon(Icons.settings_outlined),
-          ),
+        ProfileHeaderActions(
+          foreground: foreground,
+          uploading: widget.uploading,
+          onPickBackground: widget.onPickBackground,
+          onSettings: widget.onSettings,
         ),
       ],
       flexibleSpace: FlexibleSpaceBar(

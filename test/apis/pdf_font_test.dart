@@ -3,36 +3,32 @@
 // 为什么值得测：`Printing.layoutPdf` 打不开对话框时**什么都不会报**，界面上就是"按钮没反应"。
 // 把前半段单独钉住，出问题时才能立刻分清是"字体/排版"还是"打印插件"。
 //
-// 字体是从系统里读的（见 pdf_cjk_font.dart），所以这个测试**依赖本机装了中文 TTF**：
-// 一个候选都没有就跳过，而不是红给我们看——CI 上未必有这些字体。
+// 2026-12-03 起中文字体**随包内置**（assets/fonts/noto-sans-sc-regular.ttf），
+// 不再依赖本机系统字体，所以这个测试在 CI/模拟器上也应该真跑，不再跳过。
 
-import 'dart:io';
-
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/apis/apis.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 void main() {
-  final hasSystemFont = PdfCjkFont.candidates.any(
-    (path) => File(path).existsSync(),
-  );
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('系统里有中文字体时能读出来（读不到就抛错，不联网）', () async {
-    if (!hasSystemFont) {
-      markTestSkipped('本机没有候选字体，跳过（CI 上正常）');
-      return;
-    }
+  test('随包内置的中文字体能被解析（手机端靠它）', () async {
+    final data = await rootBundle.load(PdfCjkFont.assetPath);
+    expect(data.lengthInBytes, greaterThan(1000000));
+    expect(() => pw.Font.ttf(data), returnsNormally);
+  });
+
+  test('中文字体能读出来，且只解析一次', () async {
     final font = await PdfCjkFont.load();
     expect(font, isNotNull);
-    // 两次调用拿的是同一份（缓存），不该重复解析 9MB 的字体
+    // 两次调用拿的是同一份（缓存），不该重复解析 2.3MB 的字体
     expect(identical(font, await PdfCjkFont.load()), isTrue);
   });
 
   test('一道题能排成非空 PDF（含中文）', () async {
-    if (!hasSystemFont) {
-      markTestSkipped('本机没有候选字体，跳过（CI 上正常）');
-      return;
-    }
     final bytes = await QuestionPdfService().buildQuestion(
       title: '题目打印',
       meta: '计算机 / 办公应用 · 单选题 · 第 1 版',
@@ -41,8 +37,14 @@ void main() {
         stem: [Block.text(text: '在 Word 中，页码必须放在页脚吗？')],
         analysis: [Block.text(text: '不是，页眉页脚都可以。')],
         options: [
-          QuestionOption(key: 'A', label: [Block.text(text: '是')]),
-          QuestionOption(key: 'B', label: [Block.text(text: '否')]),
+          QuestionOption(
+            key: 'A',
+            label: [Block.text(text: '是')],
+          ),
+          QuestionOption(
+            key: 'B',
+            label: [Block.text(text: '否')],
+          ),
         ],
         answer: ServerAnswer.choice(keys: ['B']),
       ),

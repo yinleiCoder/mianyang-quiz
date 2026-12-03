@@ -351,6 +351,12 @@ widget 测试断言不了"字是不是大得离谱"。
   `uploadBackground` 会自动退回 `avatar` 用途（≤5MB、`avatars/` 前缀；0156 的写库函数
   只校验长度，不校验前缀）。网页端部署后新图自然回到 `backgrounds/`，回退分支可以删。
   **别把这套回退搬到别的上传场景**——它只是为了让客户端不被网页端发布节奏卡住。
+- **「我的」页头部有两份实现，改一个就要改另一个**：默认是 `ProfileSliverHeader`
+  （SliverAppBar，往上滚折叠、收起后标题显示用户名）；设置页打开「我的页面固定头部」
+  （本机偏好 `ProfilePrefsStore`，2026-12-03）后换成 `ProfileFixedHeader`（钉住不折叠，
+  只滚动下方内容）。两者共用 `ProfileBackdrop`（封面 + 渐变 + 资料）与
+  `ProfileHeaderActions`（两颗动作按钮）；布局选择在 `profile_body.dart`，
+  别在一边单独加按钮或改间距。
 
 ### 复习资料（0070）
 

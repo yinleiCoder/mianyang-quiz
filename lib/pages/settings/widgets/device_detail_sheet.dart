@@ -101,7 +101,7 @@ class DeviceDetailSheet extends StatelessWidget {
             ),
             SizedBox(height: AppMetrics.gapSm.r),
             Text(
-              '删除后该设备会被强制退出登录；已签发的令牌最长 1 小时后失效。',
+              '删除后该设备会被强制退出登录：客户端约 1 分钟内生效，网页端最长约 1 小时。',
               textAlign: TextAlign.center,
               style: AppTextStyles.caption(context)
                   .copyWith(color: scheme.onSurfaceVariant),

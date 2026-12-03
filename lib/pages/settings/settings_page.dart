@@ -12,6 +12,7 @@ import 'package:mianyang_quiz/widgets/widgets.dart';
 import 'package:mianyang_quiz/pages/settings/widgets/appearance_sheet.dart';
 import 'package:mianyang_quiz/pages/settings/widgets/settings_bank_page_size_tile.dart';
 import 'package:mianyang_quiz/pages/settings/widgets/settings_goal_tile.dart';
+import 'package:mianyang_quiz/pages/settings/widgets/settings_pin_header_tile.dart';
 import 'package:mianyang_quiz/pages/settings/widgets/settings_practice_group.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -36,6 +37,7 @@ class SettingsPage extends StatelessWidget {
                   onTap: () => showAppearanceSheet(context),
                 ),
                 const SettingsBankPageSizeTile(),
+                const SettingsPinHeaderTile(),
                 EntryTile(
                   carded: false,
                   icon: Icons.keyboard_outlined,

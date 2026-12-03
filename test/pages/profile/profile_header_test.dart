@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
+import 'package:mianyang_quiz/pages/profile/widgets/profile_header.dart';
 import 'package:mianyang_quiz/pages/profile/widgets/profile_sliver_header.dart';
 
 void main() {
@@ -30,6 +31,26 @@ void main() {
     // 没有 background_url 时用默认封面（主题渐变 + 熊猫）。
     expect(find.byType(AppPanda), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('资料与头像顶部对齐，姓名收小、与手机号间距收紧', (tester) async {
+    await _pump(tester);
+
+    final header = find.byType(ProfileHeader);
+    // ProfileHeader 的根 Row 是它自己，chips 里的 Row 在更深处。
+    final row = tester.widget<Row>(
+      find.descendant(of: header, matching: find.byType(Row)).first,
+    );
+    expect(
+      row.crossAxisAlignment,
+      CrossAxisAlignment.start,
+      reason: '2026-12-03 用户口径：资料顶部应与头像顶部对齐（原来底对齐贴在 chips 旁）',
+    );
+
+    final name = tester.widget<Text>(
+      find.descendant(of: header, matching: find.text('张三')),
+    );
+    expect(name.style?.fontSize, 18, reason: '22 的姓名压在封面上太大，收到 18（行高仍按 24 算）');
   });
 
   testWidgets('头部高度已收矮，收起后前景变深色并显示用户名', (tester) async {

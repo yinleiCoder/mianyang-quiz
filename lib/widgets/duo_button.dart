@@ -11,8 +11,9 @@
 // 8% 的 onSurface、禁用是同色 12%（底）/38%（字）。自绘底座会把这一整套挡掉
 // ——M3 的按钮状态由 ButtonStyle 统一管，在外面包一层自绘就等于放弃它。
 //
-// 本组件只做 M3 按钮没给的三件事：**loading 转圈**、**expand 撑满宽度**、
-// **loading 时挡重复点击**。其余（尺寸、圆角、字重、禁用态配色）都从主题来。
+// 本组件只做 M3 按钮没给的四件事：**loading 转圈**、**expand 撑满宽度**、
+// **loading 时挡重复点击**、**350ms 防连点**（TapGate，见 tap_gate.dart）。
+// 其余（尺寸、圆角、字重、禁用态配色）都从主题来。
 //
 // ⚠ 类名仍叫 Duo*：全仓 86 处调用、51 个文件都写着它，而这一步要换的是**形态**。
 // 形态稳定后另起一次纯机械的改名（那时是全局替换，安全得多）。
@@ -20,6 +21,8 @@
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/values/values.dart';
+
+import 'tap_gate.dart';
 
 /// 按钮语气：主操作 / 次操作 / 描边 / 纯文字 / 危险。语义固定，页面不要自己拼颜色。
 enum DuoButtonVariant { primary, secondary, outline, ghost, danger }
@@ -81,40 +84,41 @@ class DuoButton extends StatelessWidget {
     final sized = compact
         ? AppMetrics.buttonHeightCompact.r
         : AppMetrics.buttonHeight.r;
-    final button = switch (variant) {
-      DuoButtonVariant.primary => FilledButton(
-        style: style,
-        onPressed: handlePress,
-        child: _content(context),
-      ),
-      DuoButtonVariant.secondary => FilledButton.tonal(
-        style: style,
-        onPressed: handlePress,
-        child: _content(context),
-      ),
-      DuoButtonVariant.outline => OutlinedButton(
-        style: style,
-        onPressed: handlePress,
-        child: _content(context),
-      ),
-      DuoButtonVariant.ghost => TextButton(
-        style: style,
-        onPressed: handlePress,
-        child: _content(context),
-      ),
-      DuoButtonVariant.danger => FilledButton(
-        style: style.merge(_dangerStyle(context)),
-        onPressed: handlePress,
-        child: _content(context),
-      ),
-    };
-
     // 高度：M3 的 minimumSize 只管"至少"，这里显式给一个，两种高度才是确定的。
     // expand 时撑满可用宽度（SizedBox 用 double.infinity 而不是依赖父级对齐）。
-    return SizedBox(
-      width: expand ? double.infinity : null,
-      height: sized,
-      child: button,
+    return TapGate(
+      onPressed: handlePress,
+      builder: (guarded) => SizedBox(
+        width: expand ? double.infinity : null,
+        height: sized,
+        child: switch (variant) {
+          DuoButtonVariant.primary => FilledButton(
+            style: style,
+            onPressed: guarded,
+            child: _content(context),
+          ),
+          DuoButtonVariant.secondary => FilledButton.tonal(
+            style: style,
+            onPressed: guarded,
+            child: _content(context),
+          ),
+          DuoButtonVariant.outline => OutlinedButton(
+            style: style,
+            onPressed: guarded,
+            child: _content(context),
+          ),
+          DuoButtonVariant.ghost => TextButton(
+            style: style,
+            onPressed: guarded,
+            child: _content(context),
+          ),
+          DuoButtonVariant.danger => FilledButton(
+            style: style.merge(_dangerStyle(context)),
+            onPressed: guarded,
+            child: _content(context),
+          ),
+        },
+      ),
     );
   }
 

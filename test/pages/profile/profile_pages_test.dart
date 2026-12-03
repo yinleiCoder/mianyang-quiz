@@ -87,6 +87,8 @@ Future<void> _pump(WidgetTester tester, String location) async {
           Provider<OssUploadService>(create: (_) => OssUploadService(client)),
           // 就读信息的专业大类/专业下拉要读科目树
           Provider<SubjectRepository>(create: (_) => SubjectRepository(client)),
+          // 「我的」页读它决定头部是否固定（本机偏好）
+          ChangeNotifierProvider(create: (_) => ProfilePrefsStore()),
         ],
         child: MaterialApp.router(
           theme: AppTheme.light(),

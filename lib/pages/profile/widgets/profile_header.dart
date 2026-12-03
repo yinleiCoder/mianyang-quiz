@@ -1,11 +1,15 @@
-// 「我的」页 SliverAppBar 里的用户资料内容（2026-12-01 改版）。
+// 「我的」页头部的用户资料内容（2026-12-01 改版；2026-12-03 对齐与字号）。
 //
 // 与旧版（DuoCard 卡片 + 就读信息）的区别：
-//   · **没有卡片/边框**，直接铺在封面图与黑渐变上，宽度由 SliverAppBar 决定；
+//   · **没有卡片/边框**，直接铺在封面图与黑渐变上，宽度由头部决定；
 //   · 文字一律白色，身份/学校改成半透明黑底的 hero chip，保证压在照片上也读得清；
 //   · 就读信息与「教师审核中」移到下方 ProfileIntroCard（见 profile_intro_card.dart）。
 //
-// 不负责：封面图与渐变（profile_sliver_header.dart）、学校名查询（页面查好传进来）。
+// 2026-12-03 用户口径：资料列与头像**顶部对齐**（原来是底对齐，头像看起来贴在
+// chips 旁边）；姓名 22 → 18；姓名与手机号之间的间距收紧。
+//
+// 不负责：封面图与渐变（profile_sliver_header.dart / profile_fixed_header.dart）、
+// 学校名查询（页面查好传进来）。
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,7 +33,9 @@ class ProfileHeader extends StatelessWidget {
     final email = displayEmail(profile.email);
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      // 资料列与头像顶部对齐（2026-12-03 用户口径）：底对齐时头像会贴在
+      // 身份 chips 旁边，和姓名差了一整行的距离。
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
           padding: EdgeInsets.all(2.r),
@@ -53,23 +59,27 @@ class ProfileHeader extends StatelessWidget {
                 profile.name.isEmpty ? '未填写姓名' : profile.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.sectionTitle(
-                  context,
-                ).copyWith(color: Colors.white, fontSize: 22.sp),
+                style: AppTextStyles.sectionTitle(context).copyWith(
+                  color: Colors.white,
+                  // sectionTitle 的字阶是 16/24；名字定在 18（比正文大一档），
+                  // 行高仍按 24 算——否则行盒会随字号比例变高，和手机号更空。
+                  fontSize: 18.sp,
+                  height: 24 / 18,
+                ),
               ),
               if (phone.isNotEmpty) ...[
-                SizedBox(height: AppMetrics.gapXs.r),
+                SizedBox(height: 2.r),
                 _HeroLine(text: phone),
               ],
               if (email.isNotEmpty) ...[
-                SizedBox(height: AppMetrics.gapXs.r),
+                SizedBox(height: 2.r),
                 _HeroLine(text: email),
               ],
               if (phone.isEmpty && email.isEmpty) ...[
-                SizedBox(height: AppMetrics.gapXs.r),
+                SizedBox(height: 2.r),
                 const _HeroLine(text: '未绑定手机号 / 邮箱'),
               ],
-              SizedBox(height: AppMetrics.gapMd.r),
+              SizedBox(height: AppMetrics.gapSm.r),
               Wrap(
                 spacing: AppMetrics.gapXs.r,
                 runSpacing: AppMetrics.gapXs.r,

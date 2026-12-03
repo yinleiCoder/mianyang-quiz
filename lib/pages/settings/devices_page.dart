@@ -146,7 +146,7 @@ class _DevicesPageState extends State<DevicesPage> {
         content: Text(
           device.isCurrent
               ? '这是当前设备。删除后会立即退出登录。'
-              : '删除后，该设备会被强制退出登录（最长约 1 小时内生效）。',
+              : '删除后，该设备会被强制退出登录（客户端约 1 分钟内生效；网页端最长约 1 小时）。',
         ),
         actions: [
           TextButton(
