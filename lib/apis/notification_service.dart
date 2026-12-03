@@ -158,7 +158,7 @@ class NotificationService {
     } catch (e, st) {
       // 插件/通道异常：页面提示"发送失败"，不再谎报成功。
       // 异常必须打出来——页面只有一句"发送失败"，吞掉后现场无从排查
-      // （2026-12-03 真机上就是靠这条日志定位到具体是哪一步炸的）。
+      // （2026-12-03 就是靠这条日志定位到 release 包缺 drawable 的 invalid_icon）。
       debugPrint('NotificationService.showTest failed: $e\n$st');
       return TestReminderResult.failed;
     }

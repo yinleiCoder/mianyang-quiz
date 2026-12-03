@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 通知小图标只在 Dart 里以字符串（AndroidInitializationSettings('ic_stat_study')）
+     引用，R8/AAPT 的资源压缩器看不到引用，release 构建会把这个 drawable 删掉。
+     后果不是"图标不好看"，而是 initialize() 直接报
+     PlatformException(invalid_icon, ...)，学习提醒整个不可用
+     ——2026-12-03 线上 v3.0.10/v3.0.11 真机实测：
+     页面显示「测试提醒发送失败，请稍后重试」，logcat 里就是这条。
+
+     为什么 debug 包没事：Flutter 的 Gradle 插件只对 release 打开压缩
+     （FlutterPlugin.kt: releaseBuildType.isMinifyEnabled = true;
+      isShrinkResources = isBuiltAsApp(project)）。
+
+     flutter_local_notifications README 的「Release build configuration」明确要求
+     用 keep.xml 保留通知图标。别删这个文件，也别改成引用 @mipmap/ic_launcher。 -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_study" />
