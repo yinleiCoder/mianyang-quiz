@@ -11,11 +11,15 @@
 
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+
+// 同目录走精确路径（见 apis.dart 文件头的约定）
+import 'reminder_timezone.dart';
 
 /// 「发送测试提醒」的结果：页面据此说清是权限、渠道还是插件失败，
 /// 而不是一律弹「已发送，没看到请检查权限」。
@@ -60,7 +64,8 @@ class NotificationService {
     if (_initialized) return true;
     tzdata.initializeTimeZones();
     final info = await FlutterTimezone.getLocalTimezone();
-    tz.setLocalLocation(tz.getLocation(info.identifier));
+    // 不能直接 tz.getLocation：系统时区可能不是 IANA 名字，见 resolveLocalLocation
+    tz.setLocalLocation(resolveLocalLocation(info.identifier));
     await _plugin.initialize(
       settings: const InitializationSettings(
         // 专用纯白剪影；不要用 @mipmap/ic_launcher（自适应图标在部分 OEM 上当
@@ -150,8 +155,11 @@ class NotificationService {
         notificationDetails: _details,
       );
       return TestReminderResult.sent;
-    } catch (_) {
-      // 插件/通道异常：页面提示"发送失败"，不再谎报成功
+    } catch (e, st) {
+      // 插件/通道异常：页面提示"发送失败"，不再谎报成功。
+      // 异常必须打出来——页面只有一句"发送失败"，吞掉后现场无从排查
+      // （2026-12-03 真机上就是靠这条日志定位到具体是哪一步炸的）。
+      debugPrint('NotificationService.showTest failed: $e\n$st');
       return TestReminderResult.failed;
     }
   }

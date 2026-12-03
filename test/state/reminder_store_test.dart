@@ -111,6 +111,46 @@ void main() {
     expect(fake.permissionRequests, 0);
   });
 
+  group('固定偏移时区（2026-12-03 真机故障）', () {
+    test('parseFixedOffset 认得系统常见的固定偏移写法', () {
+      expect(parseFixedOffset('GMT+08:00'), const Duration(hours: 8));
+      expect(
+        parseFixedOffset('UTC-05:30'),
+        const Duration(hours: -5, minutes: -30),
+      );
+      expect(parseFixedOffset('GMT+8'), const Duration(hours: 8));
+      expect(parseFixedOffset('+08:00'), const Duration(hours: 8));
+      expect(parseFixedOffset('Asia/Shanghai'), isNull);
+      expect(parseFixedOffset('GMT+15:00'), isNull, reason: '现实偏移最大 ±14 小时');
+    });
+
+    test('GMT+08:00 能解析出正确偏移，不再抛 LocationNotFound', () {
+      final location = resolveLocalLocation('GMT+08:00');
+      final now = tz.TZDateTime(location, 2026, 12, 3, 21, 0);
+      expect(now.hour, 21);
+      expect(now.timeZoneOffset, const Duration(hours: 8));
+      expect(now.toUtc().hour, 13, reason: '21:00 +08:00 = 13:00 UTC');
+    });
+
+    test('固定偏移下每日提醒仍按本机时间顺延', () {
+      final location = resolveLocalLocation('GMT+08:00');
+      final now = tz.TZDateTime(location, 2026, 12, 2, 21, 0);
+      final next = nextReminderInstant(now, 21, 0);
+      expect(next.day, 3);
+      expect(next.hour, 21);
+    });
+
+    test('IANA 名字保持原样', () {
+      expect(resolveLocalLocation('Asia/Shanghai').name, 'Asia/Shanghai');
+    });
+
+    test('无法识别的 ID 兜底为东八区固定偏移', () {
+      final location = resolveLocalLocation('Vendor/Custom_Zone');
+      final now = tz.TZDateTime(location, 2026, 12, 3, 21, 0);
+      expect(now.timeZoneOffset, const Duration(hours: 8));
+    });
+  });
+
   test('测试提醒：权限被关时同步置 permissionDenied', () async {
     final fake = _FakeNotifications(
       testResult: TestReminderResult.permissionDenied,
