@@ -65,6 +65,7 @@ _ExamAttemptRecord _$ExamAttemptRecordFromJson(
         (v) => (v as num?)?.toInt() ?? 0,
       ),
       isOfficial: $checkedConvert('is_official', (v) => v as bool? ?? false),
+      isTrial: $checkedConvert('is_trial', (v) => v as bool? ?? false),
     );
     return val;
   },
@@ -86,6 +87,7 @@ _ExamAttemptRecord _$ExamAttemptRecordFromJson(
     'durationMs': 'duration_ms',
     'itemCount': 'item_count',
     'isOfficial': 'is_official',
+    'isTrial': 'is_trial',
   },
 );
 
@@ -110,6 +112,7 @@ Map<String, dynamic> _$ExamAttemptRecordToJson(_ExamAttemptRecord instance) =>
       'duration_ms': instance.durationMs,
       'item_count': instance.itemCount,
       'is_official': instance.isOfficial,
+      'is_trial': instance.isTrial,
     };
 
 _ExamSubmitSummary _$ExamSubmitSummaryFromJson(Map<String, dynamic> json) =>

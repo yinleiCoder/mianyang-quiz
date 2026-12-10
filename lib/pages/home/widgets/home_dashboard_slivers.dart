@@ -6,7 +6,7 @@
 // 月份选择、学习画像、平台规模会重新取数，入场动画也重播一遍。
 // SliverToBoxAdapter 的元素常驻（只是滚出视口时不布局），所以行为与原来一致。
 //
-// 只有 HomeActions 用了 SliverGrid：它是 6 个无状态入口，回收/重建没有代价。
+// 只有 HomeActions 用了 SliverGrid：它是 7 个无状态入口，回收/重建没有代价。
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';

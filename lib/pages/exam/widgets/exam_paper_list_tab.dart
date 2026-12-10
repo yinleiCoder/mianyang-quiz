@@ -19,7 +19,10 @@ import 'package:mianyang_quiz/pages/exam/widgets/exam_paper_tile.dart';
 import 'package:provider/provider.dart';
 
 class ExamPaperListTab extends StatefulWidget {
-  const ExamPaperListTab({super.key});
+  const ExamPaperListTab({super.key, this.kind = 'formal'});
+
+  /// formal = 正式卷（两级审核入库）；trial = 试考卷（教师直接发布）。
+  final String kind;
 
   @override
   State<ExamPaperListTab> createState() => _ExamPaperListTabState();
@@ -38,6 +41,7 @@ class _ExamPaperListTabState extends State<ExamPaperListTab>
     required int limit,
     required int offset,
   }) => context.read<PaperRepository>().fetchPapers(
+    kind: widget.kind,
     limit: limit,
     offset: offset,
   );
@@ -45,8 +49,10 @@ class _ExamPaperListTabState extends State<ExamPaperListTab>
   @override
   Widget buildEmpty(BuildContext context) => EmptyState(
     icon: Icons.article_outlined,
-    title: '还没有试卷',
-    message: '老师把试卷提交入库后，这里就能看到。\n在那之前，先去题库刷几道题吧。',
+    title: widget.kind == 'trial' ? '还没有试考卷' : '还没有试卷',
+    message: widget.kind == 'trial'
+        ? '老师发布试考小卷后，这里就能看到。\n试考卷不走审批，发布即可参加。'
+        : '老师把试卷提交入库后，这里就能看到。\n在那之前，先去题库刷几道题吧。',
     action: DuoButton(
       label: '去题库',
       icon: Icons.menu_book_outlined,

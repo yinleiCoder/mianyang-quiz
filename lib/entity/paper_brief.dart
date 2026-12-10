@@ -23,6 +23,9 @@ abstract class PaperBrief with _$PaperBrief {
     @JsonKey(name: 'total_score') double? totalScore,
     @JsonKey(name: 'duration_minutes') int? durationMinutes,
 
+    /// formal = 正式卷（两级审核入库）/ trial = 试考卷（教师直接发布，0163）
+    @Default('formal') String kind,
+
     @JsonKey(name: 'item_count') @Default(0) int itemCount,
     @JsonKey(name: 'published_at') DateTime? publishedAt,
   }) = _PaperBrief;

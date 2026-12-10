@@ -71,6 +71,10 @@ dependencies:
   # 升级代价：umbrella 包会把 Windows 端一起带到 0.7.0-beta.3（原 0.6.0），两端都要验。
   flutter_inappwebview: 6.2.0-beta.3
   audioplayers: ^6.8.1
+  # 课堂倒计时运行期间要保持屏幕常亮（教师投影时手不会一直碰屏幕）。
+  # Android 走 FLAG_KEEP_SCREEN_ON，Windows 是纯 Dart 实现（SetThreadExecutionState），
+  # 都不需要额外权限；失败一律 try/catch 静默，不影响倒计时本身。
+  wakelock_plus: ^1.8.2
   pdf: ^3.13.0
   printing: ^5.15.0
 

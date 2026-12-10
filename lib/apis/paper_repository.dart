@@ -22,10 +22,13 @@ class PaperRepository {
 
   /// 组卷库：已入库、在线、且当前版本的那一份份卷子。
   ///
+  /// [kind] `formal` 走 list_papers（正式卷）；`trial` 走 list_trial_papers
+  /// （教师自己发布、不走审核的试考卷，0163）。两个 RPC 的返回结构一致。
   /// [nodeId] 传专业节点时会**含其整棵子树**（服务端递归），不是只匹配该节点本身。
   /// [keyword] 是大小写不敏感的包含匹配（服务端用 strpos，不是 LIKE），
   /// 所以搜「100%」不会变成通配符。
   Future<List<PaperBrief>> fetchPapers({
+    String kind = 'formal',
     String? nodeId,
     String? keyword,
     int limit = 20,
@@ -33,7 +36,7 @@ class PaperRepository {
   }) async {
     try {
       final data = await _client.rpc<Map<String, dynamic>>(
-        'list_papers',
+        kind == 'trial' ? 'list_trial_papers' : 'list_papers',
         params: {
           'p_node': nodeId,
           'p_kw': keyword,

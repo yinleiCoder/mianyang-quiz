@@ -47,3 +47,5 @@ export 'settings/settings_page.dart';
 export 'settings/shortcuts_page.dart';
 export 'shell/app_shell.dart';
 export 'shell/badged_app_shell.dart';
+export 'tools/countdown_page.dart';
+export 'tools/tools_page.dart';

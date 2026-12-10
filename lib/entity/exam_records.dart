@@ -39,6 +39,10 @@ abstract class ExamAttemptRecord with _$ExamAttemptRecord {
     /// 是否本人对这一版卷面的第一次交卷（0076）。**只有它为 true 才进排行榜**，
     /// 重做的那几场是自主练习——列表上要标出来，否则学生会以为重做把成绩覆盖了。
     @JsonKey(name: 'is_official') @Default(false) bool isOfficial,
+
+    /// 是不是试考场次（0163）。试考有独立排行，但 is_official 恒为 false，
+    /// 所以不能按「自主练习」显示。
+    @JsonKey(name: 'is_trial') @Default(false) bool isTrial,
   }) = _ExamAttemptRecord;
 
   factory ExamAttemptRecord.fromJson(Map<String, dynamic> json) =>

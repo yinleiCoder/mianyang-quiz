@@ -295,6 +295,20 @@ GoRouter createAppRouter(AuthStore auth) {
         name: AppRoutes.learningPathName,
         builder: (context, state) => const LearningPathPage(),
       ),
+      // 教学工具箱：全屏页，入口在首页工作台「复习资料」之后。
+      // 倒计时是它的子路由，子路径必须是相对写法（不能写完整路径）。
+      GoRoute(
+        path: AppRoutes.toolsPath,
+        name: AppRoutes.toolsName,
+        builder: (context, state) => const ToolsPage(),
+        routes: [
+          GoRoute(
+            path: 'countdown',
+            name: AppRoutes.countdownName,
+            builder: (context, state) => const CountdownPage(),
+          ),
+        ],
+      ),
       GoRoute(
         path: AppRoutes.editProfilePath,
         name: AppRoutes.editProfileName,

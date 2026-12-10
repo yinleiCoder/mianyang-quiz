@@ -123,10 +123,15 @@ abstract final class AppRoutes {
   static const wrongQuestionDetailPath = '/records/wrong/:questionId';
   static const wrongQuestionDetailName = 'wrongQuestionDetail';
 
-  /// AI 学习路径：BKT 掌握度画像 + 推荐练习 + 专项练题/到期复习。
-  /// 全屏页，入口在首页工作台（不占底部导航）。
+  /// AI 学习路径：BKT 掌握度 + 推荐练习 + 专项练题（全屏页，入口在首页）。
   static const learningPathPath = '/learning-path';
   static const learningPathName = 'learningPath';
+
+  /// 教学工具箱 / 倒计时：入口在首页「复习资料」后，不占底部导航；子路由相对 'countdown'。
+  static const toolsPath = '/tools';
+  static const toolsName = 'tools';
+  static const countdownPath = '/tools/countdown';
+  static const countdownName = 'countdown';
 
   static const editProfilePath = '/profile/edit';
   static const editProfileName = 'editProfile';
@@ -149,10 +154,11 @@ abstract final class AppRoutes {
   static const String recordsTabFavorites = 'favorites';
 
   // ---------- 考试页的页签 ----------
-  // 「试卷库」与「我的考试」是同一个页面的两个页签，用查询参数指定初始页签，
+  // 「试卷库」「试考库」「我的考试」是同一个页面的三个页签，用查询参数指定初始页签，
   // 与 /records?tab=wrong 同一套做法。
   static const String examsTabQuery = 'tab';
   static const String examsTabLibrary = 'library';
+  static const String examsTabTrial = 'trial';
   static const String examsTabMine = 'mine';
 
   // ---------- 带参路径拼接 ----------
@@ -188,10 +194,6 @@ abstract final class AppRoutes {
 
   /// 底部导航展示顺序（与 app_shell 的 tab 顺序一致）。
   static const List<String> shellPaths = [
-    homePath,
-    bankPath,
-    aiPath,
-    recordsPath,
-    profilePath,
+    homePath, bankPath, aiPath, recordsPath, profilePath,
   ];
 }

@@ -1,9 +1,13 @@
-// 工作台入口宫格：开始练习 / 参加考试 / AI 学习路径 / 复习资料 / AI 答疑 / 学情洞察。
+// 工作台入口宫格：开始练习 / 参加考试 / AI 学习路径 / 复习资料 /
+// 教学工具箱 / AI 答疑 / 学情洞察。
 //
 // 2026-12-01 用户要求：原来的六颗全宽按钮改成 GridView（这里是 sliver 形态 SliverGrid），
-// 一排 2~3 个、带熊猫插画，省空间也更好看。窄屏 2 列、宽屏 3 列。
+// 一排 2~3 个，省空间也更好看。窄屏 2 列、宽屏 3 列。
 // 同一天第二轮：开始练习改叫「开始练习」，并且与「参加考试」交换前后位置
 //（练习、考试是最高频的两件事，排在头两格）；这两格的插画也放大。
+//
+// 2026-12-10 用户口径：**只有前两格保留熊猫插画**，其余入口改用 Material 图标；
+// 同一天新增「教学工具箱」，放在「复习资料」之后（不占底部导航，理由见下）。
 //
 // 顺序有两处讲究，都不是排版口味：
 //   · 排在统计卡**之前**：新用户首页三项统计全是 0、趋势图也是空的，
@@ -53,7 +57,7 @@ class HomeActions extends StatelessWidget {
         // 放首页工作台而不是底部导航（底部已经 5 格，考试/资料同样走这里）。
         slug: 'learning-path',
         label: 'AI 学习路径',
-        panda: AppPandas.thoughtful,
+        icon: Icons.route_outlined,
         onTap: () => safePush(context, AppRoutes.learningPathPath),
       ),
       _HomeAction(
@@ -62,17 +66,25 @@ class HomeActions extends StatelessWidget {
         // 资料是"考前集中看"的东西，不像刷题那样天天点。
         slug: 'materials',
         label: '复习资料',
-        panda: AppPandas.content,
+        icon: Icons.folder_open_outlined,
         onTap: () => safePush(context, AppRoutes.materialsPath),
+      ),
+      _HomeAction(
+        // 教学工具箱：教师上课用的小工具目录。入口紧挨复习资料（用户 2026-12-10
+        // 要求），不进底部导航——底栏是 4 个 tab 夹中间练习 FAB，加第 5 个
+        // 会把练习键挤到两个 tab 的交界上。
+        slug: 'tools',
+        label: '教学工具箱',
+        icon: Icons.handyman_outlined,
+        onTap: () => safePush(context, AppRoutes.toolsPath),
       ),
       _HomeAction(
         // AI 答疑原来占着底部导航的一格，2026-10-13 那格让给了正中间的练习 FAB
         //（用户要求：底部导航不要 AI 答疑）——窄屏从这里进，宽屏侧栏仍然有它。
         slug: 'ai',
         label: 'AI 答疑',
-        // 2026-12-02 用户反馈：与「AI 学习路径」的沉思熊猫看感重复。
-        // 换成本页未使用的「开心」，让六个入口一眼能区分。
-        panda: AppPandas.happy,
+        // 2026-12-10 起非前两格统一用 Material 图标，与底部导航的 AI 答疑同一枚。
+        icon: Icons.auto_awesome,
         // go 而不是 push：AI 答疑是底部导航的一个**分支**，切过去而不是叠一层
         //（push 会在它上面再压一个同样的页面，返回时要按两次）
         onTap: () => context.go(AppRoutes.aiPath),
@@ -82,7 +94,7 @@ class HomeActions extends StatelessWidget {
         // 天天点的是"开始练习"，不该占底部导航。
         slug: 'insight',
         label: '学情洞察',
-        panda: AppPandas.delighted,
+        icon: Icons.insights,
         onTap: () => safePush(context, AppRoutes.myInsightPath),
       ),
     ];
@@ -107,6 +119,7 @@ class HomeActions extends StatelessWidget {
                 key: ValueKey('home-action-${action.slug}'),
                 label: action.label,
                 pandaAsset: action.panda,
+                icon: action.icon,
                 tooltip: action.tooltip,
                 largeImage: action.largeImage,
                 onTap: action.onTap,
@@ -124,15 +137,22 @@ class _HomeAction {
   const _HomeAction({
     required this.slug,
     required this.label,
-    required this.panda,
     required this.onTap,
+    this.panda,
+    this.icon,
     this.tooltip,
     this.largeImage = false,
-  });
+  }) : assert((panda == null) != (icon == null), 'panda 与 icon 必须恰好给一个');
 
   final String slug;
   final String label;
-  final String panda;
+
+  /// 熊猫插画（仅开始练习 / 参加考试）。
+  final String? panda;
+
+  /// Material 图标（其余入口）。
+  final IconData? icon;
+
   final VoidCallback onTap;
   final String? tooltip;
 

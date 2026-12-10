@@ -45,11 +45,26 @@ class ExamPaperTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  paper.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.sectionTitle(context),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        paper.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.sectionTitle(context),
+                      ),
+                    ),
+                    if (paper.kind == 'trial') ...[
+                      SizedBox(width: AppMetrics.gapXs.r),
+                      const DuoChip(
+                        label: '试考',
+                        tone: DuoChipTone.brand,
+                        dense: true,
+                      ),
+                    ],
+                  ],
                 ),
                 if (paper.subtitle.isNotEmpty) ...[
                   SizedBox(height: AppMetrics.gapXs.r),

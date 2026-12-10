@@ -24,6 +24,7 @@ _PaperBrief _$PaperBriefFromJson(Map<String, dynamic> json) => $checkedCreate(
         'duration_minutes',
         (v) => (v as num?)?.toInt(),
       ),
+      kind: $checkedConvert('kind', (v) => v as String? ?? 'formal'),
       itemCount: $checkedConvert(
         'item_count',
         (v) => (v as num?)?.toInt() ?? 0,
@@ -56,6 +57,7 @@ Map<String, dynamic> _$PaperBriefToJson(_PaperBrief instance) =>
       'subject_label': instance.subjectLabel,
       'total_score': instance.totalScore,
       'duration_minutes': instance.durationMinutes,
+      'kind': instance.kind,
       'item_count': instance.itemCount,
       'published_at': instance.publishedAt?.toIso8601String(),
     };

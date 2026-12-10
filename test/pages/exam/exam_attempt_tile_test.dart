@@ -47,6 +47,13 @@ void main() {
     expect(find.text('进行中'), findsOneWidget);
     expect(find.textContaining('开始于 09-17 09:00'), findsOneWidget);
   });
+
+  testWidgets('试考：标「试考 · 独立排行」，不是「自主练习」', (tester) async {
+    await _pump(tester, _record(status: 'graded', totalScore: 20, isTrial: true));
+
+    expect(find.text('试考 · 独立排行'), findsOneWidget);
+    expect(find.text('自主练习 · 不计入排行'), findsNothing);
+  });
 }
 
 Future<void> _pump(WidgetTester tester, ExamAttemptRecord record) async {
@@ -76,6 +83,7 @@ ExamAttemptRecord _record({
   double fullScore = 60,
   int pendingReviewCount = 0,
   int durationMs = 0,
+  bool isTrial = false,
 }) => ExamAttemptRecord(
   attemptId: 'a1',
   paperId: 'p1',
@@ -90,4 +98,5 @@ ExamAttemptRecord _record({
   pendingReviewCount: pendingReviewCount,
   durationMs: durationMs,
   itemCount: 20,
+  isTrial: isTrial,
 );
