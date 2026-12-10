@@ -710,7 +710,7 @@ Content-Disposition），清单里 APK 的 `url` 指向
 2026-10-29 实测）。Windows 仍用清单里的 OSS 直链。细节见网页端仓库的
 `AGENTS.md`「客户端下载」与 `components/download/apk-download.jsx`。
 
-### CI 的两个硬性配置（2026-11-24 发布踩到）
+### CI 的三个硬性配置（2026-11-24 / 2026-12-10 发布踩到）
 
 - **Android job 的 JDK 必须 21+**：AGP 9.3.1 的 lint 用了 Java 21 才有的
   `java.util.List.removeLast()`；JDK 17 上会以 `NoSuchMethodError` 崩在
@@ -721,6 +721,16 @@ Content-Disposition），清单里 APK 的 `url` 指向
   pub.dev 时 pub 会把它当成**另一个源**，静默重解整张依赖表——2026-11-24 实测
   `Changed 205 dependencies`（pdfrx 2.6.5 → 2.13.1、build 4.x → 5.0.0 等），
   发出去的包就不再是本地测试过的那套。`release.yml` 的顶层 `env` 已固定这个变量。
+- **Windows job 必须先补装 `unzip`**：2026-12-08 起的 windows-latest 镜像把
+  Git for Windows 升到 2.56.1.windows.2，**它删掉了 `/usr/bin/unzip.exe`**
+  （git-for-windows/git#6585，维护者明确不恢复）。`subosito/flutter-action@v2`
+  的 `setup.sh` 解压 Windows SDK 用的正是 `unzip`，缺了它整步直接
+  `unzip: command not found` → **exit code 127**（2026-12-10 v3.0.13 发布踩到；
+  同一轮 Android/quality 在 Ubuntu 上照常通过，所以只看绿测会误判）。
+  `release.yml` 的 Windows job 里那步 `choco install unzip` **别删**——
+  SDK 缓存命中且可用时会跳过下载，所以绿测看不出来；缓存一失效（未命中或被
+  7 天规则回收）就会复发。以后任何在 Windows 上用 Git Bash 解 zip 的步骤
+  都会撞同一个坑；Windows 自带的 `tar.exe`（bsdtar）能解 zip，但 action 只认 `unzip`。
 
 ### Android 按 ABI 拆包（2026-09-28 起）
 

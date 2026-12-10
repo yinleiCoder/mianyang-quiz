@@ -65,6 +65,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 补装 unzip（Git for Windows 2.56.1.windows.2 起不再自带）
+        # 2026-12-08 起 windows-latest 镜像升到 Git for Windows 2.56.1.windows.2，
+        # 它删掉了 /usr/bin/unzip.exe（git-for-windows/git#6585，维护者明确不恢复）。
+        # subosito/flutter-action@v2 的 setup.sh 解压 Windows SDK 用的就是 `unzip`，
+        # 缺了它整步直接 `unzip: command not found` → exit code 127；Linux 上的同一步不受影响
+        # （2026-12-10 v3.0.13 发布踩到：镜像刚滚到 2.56.1.windows.2，Windows job 21 秒就挂）。
+        # SDK 缓存命中且可用时会跳过下载，所以本地/上一次绿测都看不出来，缓存一失效就复发。
+        # choco 的 shim 落在 C:\ProgramData\chocolatey\bin，这个目录本来就在 runner 的 PATH 上。
+        run: |
+          choco install unzip -y --no-progress
+          unzip -v | Select-Object -First 1
+        shell: pwsh
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
