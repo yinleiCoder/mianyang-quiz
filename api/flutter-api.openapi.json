@@ -1,0 +1,5421 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "绵阳职教高考题库 · Flutter 客户端 API",
+    "version": "1.0.0",
+    "description": "由 `mianyang_quiz/lib/apis/` 源码盘点生成，覆盖 Flutter 客户端调用的全部接口：\n· Supabase PostgREST RPC（58 个，业务读写）；\n· PostgREST 只读表查询（11 张表/视图）；\n· Supabase GoTrue 鉴权（登录/刷新/注册/登出/改密）；\n· 网页端 OSS 签名接口与阿里云 OSS 直传/读取、客户端更新清单。\n生产基础地址：Supabase `https://api.myquiz.cn`（Cloudflare 反代）、网页端 `https://myquiz.cn`、OSS `mianyang-question-bank.oss-cn-chengdu.aliyuncs.com`。\n认证：先调 `POST /auth/v1/token?grant_type=password` 拿 access_token；之后 RPC 与表查询都带 `apikey` + `Authorization: Bearer <access_token>`。\n客户端没有 Supabase Storage / Realtime / Edge Functions；媒体一律走阿里云 OSS。\n重新生成：`node api/generate-openapi.mjs`；一致性自检：`node api/generate-openapi.mjs --check`。"
+  },
+  "servers": [
+    {
+      "url": "https://{supabaseHost}",
+      "description": "Supabase（生产 https://api.myquiz.cn，Cloudflare 反代；开发 https://<project-ref>.supabase.co）",
+      "variables": {
+        "supabaseHost": {
+          "default": "api.myquiz.cn",
+          "description": "Supabase 项目域名（Env.supabaseUrl 去掉协议）"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "supabaseApikey": [],
+      "supabaseBearer": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "鉴权",
+      "description": "Supabase GoTrue：密码登录/刷新、注册、登出、改密；手机号经合成邮箱登录"
+    },
+    {
+      "name": "练习",
+      "description": "练习会话：组卷、续练、判题、交卷、草稿"
+    },
+    {
+      "name": "考试",
+      "description": "试卷库、开考/续考、交卷、草稿与暂停"
+    },
+    {
+      "name": "首页与统计",
+      "description": "首页看板与平台规模"
+    },
+    {
+      "name": "成绩榜与试卷分析",
+      "description": "成绩榜、逐题分析、本人知识点正确率"
+    },
+    {
+      "name": "学习画像",
+      "description": "BKT 掌握度、六轴学习画像、AI 推荐练习"
+    },
+    {
+      "name": "错题与收藏",
+      "description": "错题本、收藏、全站正确率"
+    },
+    {
+      "name": "题库与题目",
+      "description": "题目署名与题库相关 RPC（题目列表/详情见「数据表」）"
+    },
+    {
+      "name": "评论",
+      "description": "题目公开评论与点赞（0155）"
+    },
+    {
+      "name": "题目纠错",
+      "description": "学生 → 作者的题目纠错与对话（0066/0084）"
+    },
+    {
+      "name": "打卡与目标",
+      "description": "每日打卡月历与今日目标"
+    },
+    {
+      "name": "复习资料",
+      "description": "资料列表与下载计数"
+    },
+    {
+      "name": "意见反馈",
+      "description": "提交给系统管理员的意见反馈"
+    },
+    {
+      "name": "个人资料与身份",
+      "description": "档案、就读信息、头像/背景、教师身份"
+    },
+    {
+      "name": "账号安全",
+      "description": "未登录自助重置密码"
+    },
+    {
+      "name": "登录设备",
+      "description": "设备注册/列表/下线（0159）"
+    },
+    {
+      "name": "数据表（PostgREST）",
+      "description": "客户端直接读取的表/视图（只读，RLS 限定范围）"
+    },
+    {
+      "name": "文件上传（OSS）",
+      "description": "阿里云 OSS 预签名直传与公开读取"
+    },
+    {
+      "name": "客户端更新",
+      "description": "版本清单（OSS 静态文件）"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "supabaseApikey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "apikey",
+        "description": "Supabase 可发布密钥（sb_publishable_…），见客户端 config/dev.json（不入库）"
+      },
+      "supabaseBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "登录返回的 access_token；401 时客户端自动刷新并重放一次"
+      }
+    },
+    "schemas": {
+      "PostgrestError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "PostgreSQL / PostgREST 错误码（如 PGRST202、42883、42501）"
+          },
+          "details": {
+            "type": "string",
+            "nullable": true
+          },
+          "hint": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "description": "错误文案；客户端 mapError 会原样展示"
+          }
+        }
+      },
+      "ChoiceAnswer": {
+        "type": "object",
+        "required": [
+          "type",
+          "keys"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "choice"
+            ]
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "原始选项 key（A/B/C…），不是乱序后的显示字母"
+          }
+        }
+      },
+      "TrueFalseAnswer": {
+        "type": "object",
+        "required": [
+          "type",
+          "value"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "tf"
+            ]
+          },
+          "value": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BlankAnswer": {
+        "type": "object",
+        "required": [
+          "type",
+          "values"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "blank"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "按空的顺序，一空一项"
+          }
+        }
+      },
+      "PracticeTextAnswer": {
+        "type": "object",
+        "description": "练习主观题：只带一个标记，不带正文；是否掌握走 p_self_mastered",
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "text"
+            ]
+          }
+        }
+      },
+      "EssayAnswer": {
+        "type": "object",
+        "description": "考试主观题：学生的原文，阅卷页读 answer.text",
+        "required": [
+          "type",
+          "text"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "text"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "SubMasteredAnswer": {
+        "type": "object",
+        "description": "复合题里的主观子题自评：**没有 type 键**，与 SQL 的 ->> mastered 对应",
+        "required": [
+          "mastered"
+        ],
+        "properties": {
+          "mastered": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CompositeAnswer": {
+        "type": "object",
+        "required": [
+          "type",
+          "subs"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "composite"
+            ]
+          },
+          "subs": {
+            "type": "array",
+            "description": "与 content.sub 同序；缺项按空作答处理",
+            "items": {
+              "$ref": "#/components/schemas/SubmittedAnswer"
+            }
+          }
+        }
+      },
+      "UnknownAnswer": {
+        "type": "object",
+        "description": "「不会」：计一次作答且判错，计入统计",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "unknown"
+            ]
+          }
+        }
+      },
+      "SubmittedAnswer": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ChoiceAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/TrueFalseAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/BlankAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/PracticeTextAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/EssayAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/SubMasteredAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/CompositeAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/UnknownAnswer"
+          }
+        ],
+        "description": "练习与考试共用的作答形状（0029 的 grade_answer 定义）。写错的表现是「提交成功但永远判错」。"
+      },
+      "BulkPracticeAnswer": {
+        "type": "object",
+        "required": [
+          "question_id",
+          "answer"
+        ],
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/SubmittedAnswer"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "description": "本题用时（毫秒）"
+          },
+          "self_mastered": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "主观题自评；非主观题可省略"
+          }
+        }
+      },
+      "ExamAnswerItem": {
+        "type": "object",
+        "required": [
+          "paper_item_id",
+          "answer"
+        ],
+        "properties": {
+          "paper_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "卷内题项 id（paper_items.id），不是 question_id"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/SubmittedAnswer"
+          }
+        }
+      },
+      "AuthSession": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "JWT；后续请求放 Authorization: Bearer <token>"
+          },
+          "token_type": {
+            "type": "string",
+            "example": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "example": 3600
+          },
+          "expires_at": {
+            "type": "integer",
+            "description": "Unix 时间戳（秒）"
+          },
+          "refresh_token": {
+            "type": "string",
+            "description": "一次性刷新令牌；刷新后换新"
+          },
+          "user": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "GoTrue 用户对象"
+          }
+        }
+      },
+      "OssSignRequest": {
+        "type": "object",
+        "required": [
+          "purpose",
+          "contentType",
+          "size"
+        ],
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "question_media",
+              "avatar",
+              "profile_background",
+              "material"
+            ],
+            "description": "上传用途；material 只有教师可用，客户端当前不传"
+          },
+          "contentType": {
+            "type": "string",
+            "description": "精确 mime（如 image/png）；必须与服务端白名单一致"
+          },
+          "size": {
+            "type": "integer",
+            "description": "文件字节数；服务端按用途校验上限"
+          }
+        }
+      },
+      "OssSignResponse": {
+        "type": "object",
+        "properties": {
+          "uploadUrl": {
+            "type": "string",
+            "description": "OSS 桶根地址，直接 POST 到这里"
+          },
+          "bucket": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "multipart 表单字段（key/policy/OSSAccessKeyId/signature/Content-Type/success_action_status）；顺序原样，file 最后"
+          }
+        }
+      },
+      "UpdateManifest": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "example": "v3.0.13"
+          },
+          "publishedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "mianyang_quiz-android.apk"
+                },
+                "size": {
+                  "type": "integer"
+                },
+                "sha256": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "中文错误文案，可直接给用户看"
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "请求不合法或服务端业务错误（PostgREST 错误体）",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/PostgrestError"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "未登录 / 令牌过期 / 无权限；Flutter 客户端收到 401 会自动刷新并重放一次",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/PostgrestError"
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/auth/v1/token": {
+      "post": {
+        "tags": [
+          "鉴权"
+        ],
+        "summary": "登录 / 刷新令牌（GoTrue）",
+        "description": "Flutter 客户端用密码授权登录：手机号先归一成 11 位并合成邮箱 `<手机号>@phone.myquiz.cn`，与邮箱走同一个接口。\ngrant_type=refresh_token 时用一次性 refresh_token 换新会话；并发刷新只有一个能成，客户端做了单飞。\n此接口不需要 Bearer，只需 apikey。",
+        "operationId": "auth_token",
+        "security": [
+          {
+            "supabaseApikey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "grant_type",
+            "in": "query",
+            "required": true,
+            "description": "password=密码登录；refresh_token=刷新令牌",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "password",
+                "refresh_token"
+              ]
+            },
+            "example": "password"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "仅 grant_type=password；手机号账号传合成邮箱"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "仅 grant_type=password"
+                  },
+                  "refresh_token": {
+                    "type": "string",
+                    "description": "仅 grant_type=refresh_token（一次性）"
+                  }
+                }
+              },
+              "examples": {
+                "password": {
+                  "summary": "手机号密码登录",
+                  "value": {
+                    "email": "13800138000@phone.myquiz.cn",
+                    "password": "YourPassword123"
+                  }
+                },
+                "refresh": {
+                  "summary": "刷新令牌",
+                  "value": {
+                    "refresh_token": "v1-..."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功，返回会话",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/auth/v1/signup": {
+      "post": {
+        "tags": [
+          "鉴权"
+        ],
+        "summary": "注册（学生 / 教师）",
+        "description": "本项目关闭了邮箱确认，注册通常直接返回 session。用户元数据经数据库触发器 handle_new_user 建 profiles 行。手机号账号同样用合成邮箱。",
+        "operationId": "auth_signup",
+        "security": [
+          {
+            "supabaseApikey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "邮箱，或手机号合成地址"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object",
+                    "description": "用户元数据（写进 profiles）",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "identity": {
+                        "type": "string",
+                        "enum": [
+                          "student",
+                          "teacher"
+                        ]
+                      },
+                      "phone": {
+                        "type": "string",
+                        "description": "手机号（可选）"
+                      },
+                      "school_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "enroll_year": {
+                        "type": "integer"
+                      },
+                      "class_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "email": "13800138000@phone.myquiz.cn",
+                "password": "YourPassword123",
+                "data": {
+                  "name": "张三",
+                  "identity": "student",
+                  "phone": "13800138000",
+                  "school_id": "00000000-0000-0000-0000-000000000000",
+                  "enroll_year": 2026,
+                  "class_id": "00000000-0000-0000-0000-000000000000"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "注册成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "access_token": {
+                      "type": "string"
+                    },
+                    "refresh_token": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/auth/v1/logout": {
+      "post": {
+        "tags": [
+          "鉴权"
+        ],
+        "summary": "登出当前会话",
+        "description": "客户端用默认 scope=local：只结束当前设备的会话，不影响其他登录设备。",
+        "operationId": "auth_logout",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "登出范围",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "local",
+                "global",
+                "others"
+              ],
+              "default": "local"
+            },
+            "example": "local"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "已登出（无响应体）"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/auth/v1/user": {
+      "put": {
+        "tags": [
+          "鉴权"
+        ],
+        "summary": "修改当前用户（改密码走这里）",
+        "description": "Flutter 端改密码前会先用旧密码 signInWithPassword 校验一次，再 PUT password。",
+        "operationId": "auth_update_user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "description": "新密码"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              },
+              "example": {
+                "password": "NewPassword123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功，返回用户对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/start_practice_session": {
+      "post": {
+        "tags": [
+          "练习"
+        ],
+        "summary": "组卷并开始一次练习",
+        "description": "按筛选条件抽题并创建练习会话（0029）。\n· 服务端每人同时只允许一套 active 会话，本调用会静默作废旧的 active 会话；\n· 返回 status=nothing_due 表示今天该练的都练过了（不建会话），可带 p_allow_same_day=true 再调一次「仍然加练」；\n· 筛选条件只在 p_source=all 时生效；p_difficulties 不要传空数组（= any('{}') 恒为假，一道题都挑不出来）；\n· p_limit 服务端限制 1~100。",
+        "operationId": "rpc_start_practice_session",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_node_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "科目/专业/课程节点 id（服务端按整棵子树展开）"
+                  },
+                  "p_qtypes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "single_choice",
+                        "multiple_choice",
+                        "true_false",
+                        "fill_blank",
+                        "short_answer",
+                        "composite"
+                      ]
+                    },
+                    "nullable": true,
+                    "description": "题型（线格式字符串，不是枚举名）"
+                  },
+                  "p_difficulties": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "nullable": true,
+                    "description": "难度数组（1 易 / 2 中 / 3 难）；不要传空数组"
+                  },
+                  "p_tag_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "知识点标签 id"
+                  },
+                  "p_keyword": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "题干关键词（服务端已转义 % _ \\）"
+                  },
+                  "p_limit": {
+                    "type": "integer",
+                    "description": "本次题量（1~100）"
+                  },
+                  "p_source": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "wrong",
+                      "favorites"
+                    ],
+                    "description": "题源：all=题库筛选；wrong=错题本；favorites=收藏"
+                  },
+                  "p_question_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "nullable": true,
+                    "description": "指定题目 id（仅 p_source=all 时生效）"
+                  },
+                  "p_allow_same_day": {
+                    "type": "boolean",
+                    "description": "true=允许当天已练过的题再发（「仍然加练」）"
+                  }
+                },
+                "required": [
+                  "p_limit",
+                  "p_source",
+                  "p_allow_same_day"
+                ]
+              },
+              "example": {
+                "p_node_id": "00000000-0000-0000-0000-000000000000",
+                "p_qtypes": [
+                  "single_choice"
+                ],
+                "p_difficulties": [
+                  2
+                ],
+                "p_tag_id": "00000000-0000-0000-0000-000000000000",
+                "p_keyword": "示例文本",
+                "p_limit": 20,
+                "p_source": "all",
+                "p_question_ids": [],
+                "p_allow_same_day": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/start_sequential_practice": {
+      "post": {
+        "tags": [
+          "练习"
+        ],
+        "summary": "按题库顺序开始顺序练习（教师讲练，不计入统计）",
+        "description": "按题库列表顺序（published_at 倒序）连排，本轮从 p_offset 开始、轮大小 = p_limit（0090/0095）。\n该模式会话 scored=false：客户端一个答案都不提交，错题本/正确率/遗忘曲线等统计不受影响。",
+        "operationId": "rpc_start_sequential_practice",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_node_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "科目/专业/课程节点 id（服务端按整棵子树展开）"
+                  },
+                  "p_qtypes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "single_choice",
+                        "multiple_choice",
+                        "true_false",
+                        "fill_blank",
+                        "short_answer",
+                        "composite"
+                      ]
+                    },
+                    "nullable": true,
+                    "description": "题型（线格式字符串）"
+                  },
+                  "p_difficulties": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "nullable": true,
+                    "description": "难度数组（1/2/3）"
+                  },
+                  "p_tag_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "知识点标签 id"
+                  },
+                  "p_keyword": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "题干关键词"
+                  },
+                  "p_limit": {
+                    "type": "integer",
+                    "description": "本轮题量"
+                  },
+                  "p_source": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "wrong",
+                      "favorites"
+                    ],
+                    "description": "题源"
+                  },
+                  "p_question_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "nullable": true,
+                    "description": "指定题目 id"
+                  },
+                  "p_offset": {
+                    "type": "integer",
+                    "description": "本轮起点（0 起，第 N 轮 = (N-1)*limit）"
+                  }
+                },
+                "required": [
+                  "p_limit",
+                  "p_source",
+                  "p_offset"
+                ]
+              },
+              "example": {
+                "p_node_id": "00000000-0000-0000-0000-000000000000",
+                "p_qtypes": [
+                  "single_choice"
+                ],
+                "p_difficulties": [
+                  2
+                ],
+                "p_tag_id": "00000000-0000-0000-0000-000000000000",
+                "p_keyword": "示例文本",
+                "p_limit": 20,
+                "p_source": "all",
+                "p_question_ids": [],
+                "p_offset": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/get_practice_session": {
+      "post": {
+        "tags": [
+          "练习"
+        ],
+        "summary": "续练：取回会话快照与已作答记录",
+        "description": "会话不存在或不属于本人时服务端直接报错。已交卷/已作废的会话照样能读，由 status 决定继续作答还是只看成绩；非 active 会话再提交会被拒。",
+        "operationId": "rpc_get_practice_session",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_session_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "练习会话 id"
+                  }
+                },
+                "required": [
+                  "p_session_id"
+                ]
+              },
+              "example": {
+                "p_session_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/submit_practice_answer": {
+      "post": {
+        "tags": [
+          "练习"
+        ],
+        "summary": "提交单题作答（服务端判分）",
+        "description": "可改答：同一题重复提交按最后一次算、不叠加记录。p_answer 必须用 SubmittedAnswer 形状（0029 的 grade_answer 定义），手拼 map 的表现是「提交成功但永远判错」。主观题必须传 p_self_mastered。返回的 correctAnswer 对复合题是 null（答案在 content.sub[].answer）。",
+        "operationId": "rpc_submit_practice_answer",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_session_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "练习会话 id"
+                  },
+                  "p_question_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "题目 id"
+                  },
+                  "p_answer": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/SubmittedAnswer"
+                      }
+                    ],
+                    "description": "作答 JSON（见 SubmittedAnswer）"
+                  },
+                  "p_duration_ms": {
+                    "type": "integer",
+                    "description": "本题用时（毫秒）"
+                  },
+                  "p_self_mastered": {
+                    "type": "boolean",
+                    "nullable": true,
+                    "description": "主观题自评是否掌握；主观题必填"
+                  }
+                },
+                "required": [
+                  "p_session_id",
+                  "p_question_id",
+                  "p_answer",
+                  "p_duration_ms"
+                ]
+              },
+              "example": {
+                "p_session_id": "00000000-0000-0000-0000-000000000000",
+                "p_question_id": "00000000-0000-0000-0000-000000000000",
+                "p_answer": {
+                  "type": "choice",
+                  "keys": [
+                    "A"
+                  ]
+                },
+                "p_duration_ms": 5000,
+                "p_self_mastered": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/submit_practice_answers": {
+      "post": {
+        "tags": [
+          "练习"
+        ],
+        "summary": "批量交卷（0158，一次提交整卷未提交的作答）",
+        "description": "会话级错误（不存在/不是你的/已结束）照旧 raise；单题错误写进该条结果的 error，不中断整批。服务端未执行 0158 时返回 null（PGRST202/42883），客户端应退回 submit_practice_answer 逐题串行。",
+        "operationId": "rpc_submit_practice_answers",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_session_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "练习会话 id"
+                  },
+                  "p_answers": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/BulkPracticeAnswer"
+                    },
+                    "description": "待提交的作答列表（只传未提交的题）"
+                  }
+                },
+                "required": [
+                  "p_session_id",
+                  "p_answers"
+                ]
+              },
+              "example": {
+                "p_session_id": "00000000-0000-0000-0000-000000000000",
+                "p_answers": [
+                  {
+                    "question_id": "00000000-0000-0000-0000-000000000000",
+                    "answer": {
+                      "type": "choice",
+                      "keys": [
+                        "A"
+                      ]
+                    },
+                    "duration_ms": 5000,
+                    "self_mastered": null
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/save_practice_progress": {
+      "post": {
+        "tags": [
+          "练习"
+        ],
+        "summary": "保存跨设备练习草稿（0144）",
+        "description": "只写 practice_sessions.draft_answers，不碰 practice_answers 与任何统计口径。只传改过的题，服务端逐题合并；空 Map 表示该题被清空。批量/顺序练习续练靠它；p_mode 同时登记练习方式。",
+        "operationId": "rpc_save_practice_progress",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_session_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "练习会话 id"
+                  },
+                  "p_mode": {
+                    "type": "string",
+                    "enum": [
+                      "instant",
+                      "batch",
+                      "sequential"
+                    ],
+                    "nullable": true,
+                    "description": "练习方式：instant / batch / sequential"
+                  },
+                  "p_answers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "answer": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "is_correct": {
+                          "type": "boolean",
+                          "nullable": true
+                        },
+                        "self_mastered": {
+                          "type": "boolean",
+                          "nullable": true
+                        }
+                      },
+                      "additionalProperties": true
+                    },
+                    "description": "question_id → {answer, is_correct, self_mastered}；空对象表示删除该题草稿"
+                  }
+                },
+                "required": [
+                  "p_session_id",
+                  "p_answers"
+                ]
+              },
+              "example": {
+                "p_session_id": "00000000-0000-0000-0000-000000000000",
+                "p_mode": "instant",
+                "p_answers": {
+                  "00000000-0000-0000-0000-000000000000": {
+                    "answer": {
+                      "type": "choice",
+                      "keys": [
+                        "A"
+                      ]
+                    },
+                    "is_correct": true,
+                    "self_mastered": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/practice_session_reasons": {
+      "post": {
+        "tags": [
+          "练习"
+        ],
+        "summary": "逐题「为什么推这道题」的依据（0137）",
+        "description": "解释性数据；失败时客户端静默返回空表，不挡练习主流程。",
+        "operationId": "rpc_practice_session_reasons",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_session_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "练习会话 id"
+                  }
+                },
+                "required": [
+                  "p_session_id"
+                ]
+              },
+              "example": {
+                "p_session_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/finish_practice_session": {
+      "post": {
+        "tags": [
+          "练习"
+        ],
+        "summary": "交卷结算（幂等）",
+        "description": "会话已交过卷时返回上一次结算、不报错。返回的 accuracy 分母是总题数（含未作答），与看板「已答数」口径不同。p_duration_ms 传 null 时由服务端按 started_at 推算。",
+        "operationId": "rpc_finish_practice_session",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_session_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "练习会话 id"
+                  },
+                  "p_duration_ms": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "整卷用时（毫秒）；null = 服务端推算"
+                  }
+                },
+                "required": [
+                  "p_session_id"
+                ]
+              },
+              "example": {
+                "p_session_id": "00000000-0000-0000-0000-000000000000",
+                "p_duration_ms": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/abandon_practice_session": {
+      "post": {
+        "tags": [
+          "练习"
+        ],
+        "summary": "放弃练习会话（幂等）",
+        "description": "把 active 置为 abandoned；**已作答的记录仍留在库里，会计进统计**。会话不是 active 时什么都不做、不报错。",
+        "operationId": "rpc_abandon_practice_session",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_session_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "练习会话 id"
+                  }
+                },
+                "required": [
+                  "p_session_id"
+                ]
+              },
+              "example": {
+                "p_session_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/list_papers": {
+      "post": {
+        "tags": [
+          "考试"
+        ],
+        "summary": "正式试卷库列表",
+        "description": "只返回已入库、在线、当前版本的正式卷。p_node 传专业节点时含整棵子树；p_kw 是大小写不敏感的包含匹配（服务端用 strpos，不是 LIKE）。**不要给这个函数加 p_kind 参数**——新旧签名并存会让 PostgREST 报 PGRST203；试考卷走 list_trial_papers。",
+        "operationId": "rpc_list_papers",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_node": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "科目/专业节点 id（含子树）"
+                  },
+                  "p_kw": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "卷名关键词"
+                  },
+                  "p_limit": {
+                    "type": "integer",
+                    "description": "分页大小"
+                  },
+                  "p_offset": {
+                    "type": "integer",
+                    "description": "偏移量"
+                  }
+                },
+                "required": [
+                  "p_limit",
+                  "p_offset"
+                ]
+              },
+              "example": {
+                "p_node": "00000000-0000-0000-0000-000000000000",
+                "p_kw": "示例文本",
+                "p_limit": 20,
+                "p_offset": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/list_trial_papers": {
+      "post": {
+        "tags": [
+          "考试"
+        ],
+        "summary": "试考卷库列表（0163）",
+        "description": "教师自己发布、不走两级审核的小卷，发布后全市学生可见。参数与返回结构与 list_papers 一致（独立函数，避免 PostgREST 重载歧义）。",
+        "operationId": "rpc_list_trial_papers",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_node": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "科目/专业节点 id（含子树）"
+                  },
+                  "p_kw": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "卷名关键词"
+                  },
+                  "p_limit": {
+                    "type": "integer",
+                    "description": "分页大小"
+                  },
+                  "p_offset": {
+                    "type": "integer",
+                    "description": "偏移量"
+                  }
+                },
+                "required": [
+                  "p_limit",
+                  "p_offset"
+                ]
+              },
+              "example": {
+                "p_node": "00000000-0000-0000-0000-000000000000",
+                "p_kw": "示例文本",
+                "p_limit": 20,
+                "p_offset": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/list_my_exam_attempts": {
+      "post": {
+        "tags": [
+          "考试"
+        ],
+        "summary": "我的考试记录（含进行中那一场）",
+        "description": "进行中的场次是「继续答题」的入口。不直查 exam_attempts：卷名在 paper_versions 上，而那张表的 RLS 只放行仍是当前入库版的版本。",
+        "operationId": "rpc_list_my_exam_attempts",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_limit": {
+                    "type": "integer",
+                    "description": "分页大小"
+                  },
+                  "p_offset": {
+                    "type": "integer",
+                    "description": "偏移量"
+                  }
+                },
+                "required": [
+                  "p_limit",
+                  "p_offset"
+                ]
+              },
+              "example": {
+                "p_limit": 20,
+                "p_offset": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/start_exam_attempt": {
+      "post": {
+        "tags": [
+          "考试"
+        ],
+        "summary": "开考 / 续考",
+        "description": "同一份卷同时只能有一场进行中：已有未交卷的那场时，服务端把那一场原样还回来（连同已作答记录），所以开考与续考是同一条路径。读路径会顺手恢复暂停的倒计时。",
+        "operationId": "rpc_start_exam_attempt",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_paper_version_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "试卷版本 id（paper_versions.id）"
+                  }
+                },
+                "required": [
+                  "p_paper_version_id"
+                ]
+              },
+              "example": {
+                "p_paper_version_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/get_my_exam_attempt": {
+      "post": {
+        "tags": [
+          "考试"
+        ],
+        "summary": "取回一场考试（续考或看成绩）",
+        "description": "卷面带不带答案取决于状态：出分后（graded）服务端换成完整快照，考试中与待阅卷期间剥掉答案。读这个接口会恢复暂停的倒计时（0144），所以它是 volatile 的。",
+        "operationId": "rpc_get_my_exam_attempt",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_attempt_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "考试场次 id"
+                  }
+                },
+                "required": [
+                  "p_attempt_id"
+                ]
+              },
+              "example": {
+                "p_attempt_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/submit_exam_attempt": {
+      "post": {
+        "tags": [
+          "考试"
+        ],
+        "summary": "交卷（整卷一次提交，服务端判分）",
+        "description": "p_answers 的键必须是 paper_items.id（卷内题项），不是 question_id；没作答的题不要放进来（缺项按空作答处理）。客观题当场给分，主观题置 pending 等教师阅卷。",
+        "operationId": "rpc_submit_exam_attempt",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_attempt_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "考试场次 id"
+                  },
+                  "p_answers": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ExamAnswerItem"
+                    },
+                    "description": "卷内题项作答列表"
+                  },
+                  "p_duration_ms": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "整卷用时（毫秒）；null = 服务端推算"
+                  }
+                },
+                "required": [
+                  "p_attempt_id",
+                  "p_answers"
+                ]
+              },
+              "example": {
+                "p_attempt_id": "00000000-0000-0000-0000-000000000000",
+                "p_answers": [
+                  {
+                    "paper_item_id": "00000000-0000-0000-0000-000000000000",
+                    "answer": {
+                      "type": "choice",
+                      "keys": [
+                        "A"
+                      ]
+                    }
+                  }
+                ],
+                "p_duration_ms": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/get_exam_drafts": {
+      "post": {
+        "tags": [
+          "考试"
+        ],
+        "summary": "取回未交卷的考试草稿（0144）",
+        "description": "换台设备继续答靠它；已交卷/已作废的场次服务端一律返回空草稿。返回 draft_answers 与 draft_updated_at。",
+        "operationId": "rpc_get_exam_drafts",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_attempt_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "考试场次 id"
+                  }
+                },
+                "required": [
+                  "p_attempt_id"
+                ]
+              },
+              "example": {
+                "p_attempt_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/save_exam_answers": {
+      "post": {
+        "tags": [
+          "考试"
+        ],
+        "summary": "保存考试作答草稿（逐题合并）",
+        "description": "只传改过的题，服务端逐题合并——整卷覆盖会让两台设备互相盖掉对方刚写的答案。p_answers 是 paper_item_id → 作答 JSON 的 Map；空 Map 表示清空该题。",
+        "operationId": "rpc_save_exam_answers",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_attempt_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "考试场次 id"
+                  },
+                  "p_answers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/SubmittedAnswer"
+                    },
+                    "description": "paper_item_id → 作答 JSON"
+                  }
+                },
+                "required": [
+                  "p_attempt_id",
+                  "p_answers"
+                ]
+              },
+              "example": {
+                "p_attempt_id": "00000000-0000-0000-0000-000000000000",
+                "p_answers": {
+                  "00000000-0000-0000-0000-000000000000": {
+                    "type": "text",
+                    "text": "草稿答案"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/pause_exam_attempt": {
+      "post": {
+        "tags": [
+          "考试"
+        ],
+        "summary": "暂停考试倒计时（离开考试页时调用，幂等）",
+        "description": "把剩余毫秒冻结在服务端；恢复发生在读考试的路径上（get_my_exam_attempt / start_exam_attempt），客户端不需要再发 resume。",
+        "operationId": "rpc_pause_exam_attempt",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_attempt_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "考试场次 id"
+                  }
+                },
+                "required": [
+                  "p_attempt_id"
+                ]
+              },
+              "example": {
+                "p_attempt_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/practice_dashboard": {
+      "post": {
+        "tags": [
+          "首页与统计"
+        ],
+        "summary": "首页看板聚合",
+        "description": "返回计数、近 14 天趋势（daily 已补零并按日期升序）、题型分布、错题/收藏数、streak、active_session 与最近作答。active_session 非空表示有进行中的练习；开始新练习会把它静默作废。",
+        "operationId": "rpc_practice_dashboard",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/platform_stats": {
+      "post": {
+        "tags": [
+          "首页与统计"
+        ],
+        "summary": "平台规模统计",
+        "description": "学校 / 学生 / 教师 / 市区数量，全局口径，所有登录用户可读；客户端缓存 5 分钟。",
+        "operationId": "rpc_platform_stats",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/my_node_accuracy": {
+      "post": {
+        "tags": [
+          "成绩榜与试卷分析"
+        ],
+        "summary": "本人最近 N 天的知识点正确率",
+        "description": "返回课程层原始粒度（node_id + 计数），上卷到顶层由客户端按科目树做。",
+        "operationId": "rpc_my_node_accuracy",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_days": {
+                    "type": "integer",
+                    "description": "统计窗口天数"
+                  }
+                },
+                "required": [
+                  "p_days"
+                ]
+              },
+              "example": {
+                "p_days": 30
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/paper_leaderboard": {
+      "post": {
+        "tags": [
+          "成绩榜与试卷分析"
+        ],
+        "summary": "一份试卷的成绩榜",
+        "description": "p_scope 白名单与 SQL 的 resolve_paper_scope 一字不差：class / school / city / province。服务端按调用者身份夹住可见范围；教师看班级榜没给 p_class_id 时会报 22023「查看班级榜需要先选择班级」。",
+        "operationId": "rpc_paper_leaderboard",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_paper_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "试卷 id"
+                  },
+                  "p_scope": {
+                    "type": "string",
+                    "enum": [
+                      "class",
+                      "school",
+                      "city",
+                      "province"
+                    ],
+                    "description": "榜单范围"
+                  },
+                  "p_class_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "班级 id；仅「全班」档且教师查看时需要"
+                  }
+                },
+                "required": [
+                  "p_paper_id",
+                  "p_scope"
+                ]
+              },
+              "example": {
+                "p_paper_id": "00000000-0000-0000-0000-000000000000",
+                "p_scope": "class",
+                "p_class_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/paper_question_stats": {
+      "post": {
+        "tags": [
+          "成绩榜与试卷分析"
+        ],
+        "summary": "一份试卷的逐题分析",
+        "description": "每题正确率、选项分布、错答名单。门禁比榜单严一档：学生必须自己已经出分，否则服务端抛 42501（选项分布 + 标准答案合起来就是答案本身）。",
+        "operationId": "rpc_paper_question_stats",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_paper_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "试卷 id"
+                  },
+                  "p_scope": {
+                    "type": "string",
+                    "enum": [
+                      "class",
+                      "school",
+                      "city",
+                      "province"
+                    ],
+                    "description": "统计范围"
+                  },
+                  "p_class_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "班级 id；仅「全班」档且教师查看时需要"
+                  }
+                },
+                "required": [
+                  "p_paper_id",
+                  "p_scope"
+                ]
+              },
+              "example": {
+                "p_paper_id": "00000000-0000-0000-0000-000000000000",
+                "p_scope": "class",
+                "p_class_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/my_bkt_profile": {
+      "post": {
+        "tags": [
+          "学习画像"
+        ],
+        "summary": "我的 BKT 掌握度画像",
+        "description": "纯只读的 BKT 计算（单次约 0.4~2s）；客户端按 8 分钟 TTL 缓存。",
+        "operationId": "rpc_my_bkt_profile",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_days": {
+                    "type": "integer",
+                    "description": "统计窗口天数"
+                  },
+                  "p_max_items": {
+                    "type": "integer",
+                    "description": "参与计算的最大作答数"
+                  }
+                },
+                "required": [
+                  "p_days",
+                  "p_max_items"
+                ]
+              },
+              "example": {
+                "p_days": 365,
+                "p_max_items": 600
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/my_bkt_insight": {
+      "post": {
+        "tags": [
+          "学习画像"
+        ],
+        "summary": "按科目子树 / 知识点看 BKT 洞察（0152）",
+        "description": "题目总数是子树口径（0075：题目可挂任意层级）。移动端固定 p_include_mastery_trend=false（趋势线只在网页端画）。",
+        "operationId": "rpc_my_bkt_insight",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_node_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "科目/专业/课程节点 id"
+                  },
+                  "p_tag_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "知识点标签 id"
+                  },
+                  "p_days": {
+                    "type": "integer",
+                    "description": "统计窗口天数"
+                  },
+                  "p_include_mastery_trend": {
+                    "type": "boolean",
+                    "description": "是否返回逐周掌握度趋势；移动端传 false"
+                  }
+                },
+                "required": [
+                  "p_days",
+                  "p_include_mastery_trend"
+                ]
+              },
+              "example": {
+                "p_node_id": "00000000-0000-0000-0000-000000000000",
+                "p_tag_id": "00000000-0000-0000-0000-000000000000",
+                "p_days": 365,
+                "p_include_mastery_trend": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/student_learning_profile": {
+      "post": {
+        "tags": [
+          "学习画像"
+        ],
+        "summary": "我的六轴学习画像（0128）",
+        "description": "只回六轴与计数，persona/summary 在客户端拼装。p_student_id 传 null 表示自己。",
+        "operationId": "rpc_student_learning_profile",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_student_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "学生 uid；null = 自己"
+                  },
+                  "p_days": {
+                    "type": "integer",
+                    "description": "统计窗口天数"
+                  }
+                },
+                "required": [
+                  "p_days"
+                ]
+              },
+              "example": {
+                "p_student_id": "00000000-0000-0000-0000-000000000000",
+                "p_days": 90
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/classmate_learning_profile": {
+      "post": {
+        "tags": [
+          "学习画像"
+        ],
+        "summary": "同班同学的六轴学习画像（0154）",
+        "description": "权限在服务端：只能读同一个班（class_id 相同且非空）的人。返回体与 student_learning_profile 完全一致。",
+        "operationId": "rpc_classmate_learning_profile",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_student_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "同学 uid"
+                  },
+                  "p_days": {
+                    "type": "integer",
+                    "description": "统计窗口天数"
+                  }
+                },
+                "required": [
+                  "p_student_id",
+                  "p_days"
+                ]
+              },
+              "example": {
+                "p_student_id": "00000000-0000-0000-0000-000000000000",
+                "p_days": 90
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/my_recommended_practice": {
+      "post": {
+        "tags": [
+          "学习画像"
+        ],
+        "summary": "AI 推荐练习（只读，返回题目 id）",
+        "description": "返回推荐题目 id 列表；真正开练仍走 start_practice_session 并传 p_question_ids。",
+        "operationId": "rpc_my_recommended_practice",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_limit": {
+                    "type": "integer",
+                    "description": "推荐题量"
+                  },
+                  "p_node_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "限定科目节点"
+                  },
+                  "p_mode": {
+                    "type": "string",
+                    "enum": [
+                      "balanced",
+                      "weak",
+                      "review",
+                      "challenge"
+                    ],
+                    "description": "推荐模式"
+                  }
+                },
+                "required": [
+                  "p_limit",
+                  "p_mode"
+                ]
+              },
+              "example": {
+                "p_limit": 20,
+                "p_node_id": "00000000-0000-0000-0000-000000000000",
+                "p_mode": "balanced"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/list_my_wrong_questions_v2": {
+      "post": {
+        "tags": [
+          "错题与收藏"
+        ],
+        "summary": "我的错题本（分页/排序/搜索）",
+        "description": "题目下线/删除后仍返回 available=false 的占位行，界面显示「题目已不可用」；p_sort 只能是服务端白名单值。",
+        "operationId": "rpc_list_my_wrong_questions_v2",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_limit": {
+                    "type": "integer",
+                    "description": "分页大小"
+                  },
+                  "p_offset": {
+                    "type": "integer",
+                    "description": "偏移量"
+                  },
+                  "p_sort": {
+                    "type": "string",
+                    "enum": [
+                      "recent_desc",
+                      "recent_asc",
+                      "wrong_desc",
+                      "wrong_asc"
+                    ],
+                    "description": "排序"
+                  },
+                  "p_keyword": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "题干关键词（服务端已转义 % _ \\）"
+                  }
+                },
+                "required": [
+                  "p_limit",
+                  "p_offset",
+                  "p_sort"
+                ]
+              },
+              "example": {
+                "p_limit": 20,
+                "p_offset": 0,
+                "p_sort": "recent_desc",
+                "p_keyword": "示例文本"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/my_wrong_question_detail": {
+      "post": {
+        "tags": [
+          "错题与收藏"
+        ],
+        "summary": "错题详情（含当时那份错答）",
+        "description": "题目已下线时服务端退回当前版本或返回 found=false。",
+        "operationId": "rpc_my_wrong_question_detail",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_question_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "题目 id"
+                  }
+                },
+                "required": [
+                  "p_question_id"
+                ]
+              },
+              "example": {
+                "p_question_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/list_my_favorites": {
+      "post": {
+        "tags": [
+          "错题与收藏"
+        ],
+        "summary": "我的收藏列表（按收藏时间倒序）",
+        "description": "与错题本同语义：题目不可用时返回占位行，仍可取消收藏。",
+        "operationId": "rpc_list_my_favorites",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_limit": {
+                    "type": "integer",
+                    "description": "分页大小"
+                  },
+                  "p_offset": {
+                    "type": "integer",
+                    "description": "偏移量"
+                  }
+                },
+                "required": [
+                  "p_limit",
+                  "p_offset"
+                ]
+              },
+              "example": {
+                "p_limit": 20,
+                "p_offset": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/question_accuracy": {
+      "post": {
+        "tags": [
+          "错题与收藏"
+        ],
+        "summary": "批量查询全站正确率",
+        "description": "单次最多 200 个 id；结果里没有某道题 = 全站还没人自动判分答过它（界面留空，不是 0%）。",
+        "operationId": "rpc_question_accuracy",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_question_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "题目 id 列表（≤200）"
+                  }
+                },
+                "required": [
+                  "p_question_ids"
+                ]
+              },
+              "example": {
+                "p_question_ids": [
+                  "00000000-0000-0000-0000-000000000000"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/toggle_favorite": {
+      "post": {
+        "tags": [
+          "错题与收藏"
+        ],
+        "summary": "切换收藏（不是置位）",
+        "description": "返回切换后的状态（true=已收藏）。语义是 toggle，界面不要拿它做失败重试，否则用户会看到状态莫名跳回。只有已入库且在线的题能收藏。",
+        "operationId": "rpc_toggle_favorite",
+        "responses": {
+          "200": {
+            "description": "切换后的收藏状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_question_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "题目 id"
+                  }
+                },
+                "required": [
+                  "p_question_id"
+                ]
+              },
+              "example": {
+                "p_question_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/bank_reviewers": {
+      "post": {
+        "tags": [
+          "题库与题目"
+        ],
+        "summary": "题目版本的审核署名",
+        "description": "SECURITY DEFINER 的窄口读取：返回版本对应的审核阶段与 decided_by，供题库列表/详情显示「作者 / 审核人」。",
+        "operationId": "rpc_bank_reviewers",
+        "responses": {
+          "200": {
+            "description": "每个版本的审核阶段与审核人",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_version_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "题目版本 id 列表"
+                  }
+                },
+                "required": [
+                  "p_version_ids"
+                ]
+              },
+              "example": {
+                "p_version_ids": [
+                  "00000000-0000-0000-0000-000000000000"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/count_question_comments": {
+      "post": {
+        "tags": [
+          "评论"
+        ],
+        "summary": "题目评论数（角标）",
+        "operationId": "rpc_count_question_comments",
+        "responses": {
+          "200": {
+            "description": "评论总数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_question_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "题目 id"
+                  }
+                },
+                "required": [
+                  "p_question_id"
+                ]
+              },
+              "example": {
+                "p_question_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/list_question_comments": {
+      "post": {
+        "tags": [
+          "评论"
+        ],
+        "summary": "题目评论列表",
+        "description": "返回作者姓名/头像、点赞数、我是否已赞，以及 total_count。",
+        "operationId": "rpc_list_question_comments",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_question_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "题目 id"
+                  },
+                  "p_limit": {
+                    "type": "integer",
+                    "description": "最多返回条数"
+                  }
+                },
+                "required": [
+                  "p_question_id",
+                  "p_limit"
+                ]
+              },
+              "example": {
+                "p_question_id": "00000000-0000-0000-0000-000000000000",
+                "p_limit": 20
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/create_question_comment": {
+      "post": {
+        "tags": [
+          "评论"
+        ],
+        "summary": "发表评论",
+        "operationId": "rpc_create_question_comment",
+        "responses": {
+          "200": {
+            "description": "新评论 id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_question_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "题目 id"
+                  },
+                  "p_body": {
+                    "type": "string",
+                    "description": "评论正文"
+                  }
+                },
+                "required": [
+                  "p_question_id",
+                  "p_body"
+                ]
+              },
+              "example": {
+                "p_question_id": "00000000-0000-0000-0000-000000000000",
+                "p_body": "这道题的解析很清楚"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/delete_question_comment": {
+      "post": {
+        "tags": [
+          "评论"
+        ],
+        "summary": "删除自己的评论",
+        "operationId": "rpc_delete_question_comment",
+        "responses": {
+          "200": {
+            "description": "删除成功（无返回体）"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_comment_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "评论 id"
+                  }
+                },
+                "required": [
+                  "p_comment_id"
+                ]
+              },
+              "example": {
+                "p_comment_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/toggle_question_comment_like": {
+      "post": {
+        "tags": [
+          "评论"
+        ],
+        "summary": "点赞 / 取消点赞（切换）",
+        "operationId": "rpc_toggle_question_comment_like",
+        "responses": {
+          "200": {
+            "description": "切换后的点赞数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_comment_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "评论 id"
+                  }
+                },
+                "required": [
+                  "p_comment_id"
+                ]
+              },
+              "example": {
+                "p_comment_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/submit_question_report": {
+      "post": {
+        "tags": [
+          "题目纠错"
+        ],
+        "summary": "提交题目纠错（学生 → 本题作者）",
+        "description": "同一道题已有未处理反馈时会被部分唯一索引拒绝（「你已经反馈过这道题了，作者还在处理中」）。",
+        "operationId": "rpc_submit_question_report",
+        "responses": {
+          "200": {
+            "description": "新反馈 id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_question_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "题目 id"
+                  },
+                  "p_version_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "题目版本 id；纠错记在具体版本上，不会跟着改版漂移"
+                  },
+                  "p_category": {
+                    "type": "string",
+                    "enum": [
+                      "stem",
+                      "answer",
+                      "explanation",
+                      "other"
+                    ],
+                    "description": "问题类型"
+                  },
+                  "p_content": {
+                    "type": "string",
+                    "description": "问题描述（2~500 字）"
+                  }
+                },
+                "required": [
+                  "p_question_id",
+                  "p_version_id",
+                  "p_category",
+                  "p_content"
+                ]
+              },
+              "example": {
+                "p_question_id": "00000000-0000-0000-0000-000000000000",
+                "p_version_id": "00000000-0000-0000-0000-000000000000",
+                "p_category": "answer",
+                "p_content": "答案与解析不一致"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/list_question_report_messages": {
+      "post": {
+        "tags": [
+          "题目纠错"
+        ],
+        "summary": "一条纠错反馈的往来消息",
+        "description": "提交人 / 本题作者 / 本题审题人都能读（0084 多方对话）。",
+        "operationId": "rpc_list_question_report_messages",
+        "responses": {
+          "200": {
+            "description": "消息列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_report_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "反馈 id"
+                  }
+                },
+                "required": [
+                  "p_report_id"
+                ]
+              },
+              "example": {
+                "p_report_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/post_question_report_message": {
+      "post": {
+        "tags": [
+          "题目纠错"
+        ],
+        "summary": "在纠错反馈下发言",
+        "description": "结案后服务端会拒绝（「无权在这条反馈下发言（或它已结案）」）。",
+        "operationId": "rpc_post_question_report_message",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_report_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "反馈 id"
+                  },
+                  "p_body": {
+                    "type": "string",
+                    "description": "消息正文"
+                  }
+                },
+                "required": [
+                  "p_report_id",
+                  "p_body"
+                ]
+              },
+              "example": {
+                "p_report_id": "00000000-0000-0000-0000-000000000000",
+                "p_body": "已确认，下一版修正"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/withdraw_question_report": {
+      "post": {
+        "tags": [
+          "题目纠错"
+        ],
+        "summary": "撤回自己提的纠错反馈（0084）",
+        "operationId": "rpc_withdraw_question_report",
+        "responses": {
+          "200": {
+            "description": "撤回成功（无返回体）"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_report_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "反馈 id"
+                  }
+                },
+                "required": [
+                  "p_report_id"
+                ]
+              },
+              "example": {
+                "p_report_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/my_checkin_calendar": {
+      "post": {
+        "tags": [
+          "打卡与目标"
+        ],
+        "summary": "某个月的打卡月历（0150）",
+        "description": "月份按北京时间的自然月请求，服务端归一到月初。",
+        "operationId": "rpc_my_checkin_calendar",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_month": {
+                    "type": "string",
+                    "description": "月份，格式 YYYY-MM-01（北京时间）"
+                  }
+                },
+                "required": [
+                  "p_month"
+                ]
+              },
+              "example": {
+                "p_month": "2026-12-01"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/record_daily_checkin": {
+      "post": {
+        "tags": [
+          "打卡与目标"
+        ],
+        "summary": "记录今日打卡（幂等）",
+        "description": "返回连续天数 / 累计天数 / 今日目标。只在「刚交卷」的结算弹窗里调用；服务端不校验当天是否真的作答。",
+        "operationId": "rpc_record_daily_checkin",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/set_my_daily_goal": {
+      "post": {
+        "tags": [
+          "打卡与目标"
+        ],
+        "summary": "设置今日目标题数",
+        "description": "服务端校验 5~200，返回落库后的值。",
+        "operationId": "rpc_set_my_daily_goal",
+        "responses": {
+          "200": {
+            "description": "落库后的目标值",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_goal": {
+                    "type": "integer",
+                    "description": "目标题数（5~200）"
+                  }
+                },
+                "required": [
+                  "p_goal"
+                ]
+              },
+              "example": {
+                "p_goal": 20
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/increment_material_download": {
+      "post": {
+        "tags": [
+          "复习资料"
+        ],
+        "summary": "资料下载计数 +1",
+        "description": "只在真的「保存到本地」时调用；打开查看不计数。失败时客户端静默（返回 0），不影响下载。",
+        "operationId": "rpc_increment_material_download",
+        "responses": {
+          "200": {
+            "description": "计数结果（失败时 0）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "资料 id"
+                  }
+                },
+                "required": [
+                  "p_id"
+                ]
+              },
+              "example": {
+                "p_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/submit_feedback": {
+      "post": {
+        "tags": [
+          "意见反馈"
+        ],
+        "summary": "提交意见反馈（给系统管理员）",
+        "operationId": "rpc_submit_feedback",
+        "responses": {
+          "200": {
+            "description": "反馈 uuid（客户端取前 8 位展示）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_category": {
+                    "type": "string",
+                    "enum": [
+                      "bug",
+                      "feature",
+                      "usage",
+                      "other"
+                    ],
+                    "description": "反馈类型"
+                  },
+                  "p_content": {
+                    "type": "string",
+                    "description": "反馈正文"
+                  },
+                  "p_contact": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "联系方式（可选）"
+                  },
+                  "p_platform": {
+                    "type": "string",
+                    "enum": [
+                      "android",
+                      "windows",
+                      "ios",
+                      "web",
+                      "other"
+                    ],
+                    "description": "平台"
+                  },
+                  "p_client_version": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "客户端版本（可选，如 v3.0.13）"
+                  }
+                },
+                "required": [
+                  "p_category",
+                  "p_content",
+                  "p_platform"
+                ]
+              },
+              "example": {
+                "p_category": "bug",
+                "p_content": "练习页偶现闪退",
+                "p_contact": "示例文本",
+                "p_platform": "android",
+                "p_client_version": "示例文本"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/update_own_profile": {
+      "post": {
+        "tags": [
+          "个人资料与身份"
+        ],
+        "summary": "改姓名 / 换校 / 换头像（全量覆盖）",
+        "description": "p_avatar_url 默认 null 且写库走 nullif(trim())：**只改名不传头像会清空头像**，调用方必须始终带上当前头像。学校必须存在且启用；有生效的教研组长任命时禁止换校。",
+        "operationId": "rpc_update_own_profile",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_name": {
+                    "type": "string",
+                    "description": "姓名"
+                  },
+                  "p_school_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "学校 id；null = 解绑学校"
+                  },
+                  "p_avatar_url": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "当前头像的 OSS key；null = 清除头像"
+                  }
+                },
+                "required": [
+                  "p_name"
+                ]
+              },
+              "example": {
+                "p_name": "张三",
+                "p_school_id": "00000000-0000-0000-0000-000000000000",
+                "p_avatar_url": "示例文本"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/update_my_enrollment": {
+      "post": {
+        "tags": [
+          "个人资料与身份"
+        ],
+        "summary": "维护就读信息（旧版全量覆盖）",
+        "description": "没传的字段会被清空（服务端对每个字段做 nullif(trim(coalesce(...,'')))）。入学年份 2000~2100；专业大类/专业 ≤40 字，班级 ≤20 字。保留给未升级客户端，新流程用 update_my_study_info。",
+        "operationId": "rpc_update_my_enrollment",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_enroll_year": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "入学年份（2000~2100）"
+                  },
+                  "p_major_category": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "专业大类（≤40 字）"
+                  },
+                  "p_major": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "专业（≤40 字）"
+                  },
+                  "p_class_name": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "班级名（≤20 字）"
+                  }
+                }
+              },
+              "example": {
+                "p_enroll_year": 1,
+                "p_major_category": "示例文本",
+                "p_major": "示例文本",
+                "p_class_name": "示例文本"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/update_my_study_info": {
+      "post": {
+        "tags": [
+          "个人资料与身份"
+        ],
+        "summary": "入学年份 + 班级（0063）",
+        "description": "p_class_id 传 null = **主动清班**（不是「不改」）。服务端要求本人已绑定学校，否则连只改入学年份都会被拒。",
+        "operationId": "rpc_update_my_study_info",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_enroll_year": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "入学年份"
+                  },
+                  "p_class_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true,
+                    "description": "班级 id；null = 清班"
+                  }
+                }
+              },
+              "example": {
+                "p_enroll_year": 1,
+                "p_class_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/update_own_profile_background": {
+      "post": {
+        "tags": [
+          "个人资料与身份"
+        ],
+        "summary": "设置 / 清除「我的」页背景图（0156）",
+        "description": "p_background_url 是 OSS 相对 key（backgrounds/…）；null = 恢复默认封面。",
+        "operationId": "rpc_update_own_profile_background",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_background_url": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "背景图 OSS key；null = 默认"
+                  }
+                }
+              },
+              "example": {
+                "p_background_url": "示例文本"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/request_teacher_identity": {
+      "post": {
+        "tags": [
+          "个人资料与身份"
+        ],
+        "summary": "申请教师身份（学生 → teacher_pending）",
+        "description": "服务端要求已绑定学校；已是教师或已在审核中会直接报错。成功后要重新拉档案。",
+        "operationId": "rpc_request_teacher_identity",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/is_teacher": {
+      "post": {
+        "tags": [
+          "个人资料与身份"
+        ],
+        "summary": "服务端教师权限校验",
+        "description": "与数据库 is_teacher() 同义：identity=teacher 或 is_admin。适合敏感操作前校验；界面分支用本地档案即可。",
+        "operationId": "rpc_is_teacher",
+        "responses": {
+          "200": {
+            "description": "是否具备教师权限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/self_reset_password": {
+      "post": {
+        "tags": [
+          "账号安全"
+        ],
+        "summary": "未登录自助重置密码（全库唯一对 anon 开放的业务函数）",
+        "description": "用手机号/邮箱 + 姓名 + 新密码自助改密（0072-0074）。服务端**不 raise** 而是返回 {ok, error}（HTTP 200），否则失败计数会随事务回滚、限流失效。ok=true 后客户端会立刻用新密码重新登录。",
+        "operationId": "rpc_self_reset_password",
+        "responses": {
+          "200": {
+            "description": "服务端始终 200；ok=true 表示改密成功，ok=false 时 error 是中文文案",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "supabaseApikey": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_identifier": {
+                    "type": "string",
+                    "description": "手机号或邮箱"
+                  },
+                  "p_name": {
+                    "type": "string",
+                    "description": "姓名（用于核验）"
+                  },
+                  "p_new_password": {
+                    "type": "string",
+                    "description": "新密码"
+                  }
+                },
+                "required": [
+                  "p_identifier",
+                  "p_name",
+                  "p_new_password"
+                ]
+              },
+              "example": {
+                "p_identifier": "13800138000",
+                "p_name": "张三",
+                "p_new_password": "NewPass1234"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/register_user_device": {
+      "post": {
+        "tags": [
+          "登录设备"
+        ],
+        "summary": "注册当前会话设备 / 心跳（0159）",
+        "description": "返回 false = 当前会话已被其他设备删除，客户端应本地登出。约定每 60 秒调一次（前台）。服务端未执行 0159 时客户端按 true 静默跳过。",
+        "operationId": "rpc_register_user_device",
+        "responses": {
+          "200": {
+            "description": "true=当前会话仍有效；false=已被踢下线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_device_name": {
+                    "type": "string",
+                    "description": "设备名（Android 厂商+型号 / Windows 计算机名）"
+                  },
+                  "p_platform": {
+                    "type": "string",
+                    "description": "平台描述"
+                  },
+                  "p_app_version": {
+                    "type": "string",
+                    "description": "客户端版本（version+buildNumber）"
+                  }
+                },
+                "required": [
+                  "p_device_name",
+                  "p_platform",
+                  "p_app_version"
+                ]
+              },
+              "example": {
+                "p_device_name": "Xiaomi 14",
+                "p_platform": "Android 14",
+                "p_app_version": "3.0.13+130"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/list_my_devices": {
+      "post": {
+        "tags": [
+          "登录设备"
+        ],
+        "summary": "我的登录设备 / 会话列表",
+        "description": "合并 user_devices 与 auth.sessions；服务端未升级时客户端显示「暂不可用」而不是空列表。",
+        "operationId": "rpc_list_my_devices",
+        "responses": {
+          "200": {
+            "description": "设备/会话行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/rpc/revoke_user_device": {
+      "post": {
+        "tags": [
+          "登录设备"
+        ],
+        "summary": "下线一个登录设备会话",
+        "operationId": "rpc_revoke_user_device",
+        "responses": {
+          "200": {
+            "description": "是否成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "p_session_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "GoTrue 会话 id"
+                  }
+                },
+                "required": [
+                  "p_session_id"
+                ]
+              },
+              "example": {
+                "p_session_id": "00000000-0000-0000-0000-000000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rest/v1/profiles": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "读取用户档案（本人 / 同学名册 / 批量署名）",
+        "description": "客户端三种用法：\n· 本人档案：user_id=eq.<我的 uid> + Accept: application/vnd.pgrst.object+json（maybeSingle）；\n· 同班同学名册：class_id=eq.<班级 id>&identity=eq.student&order=name.asc；\n· 批量署名：user_id=in.(<uid>,<uid>)（题库作者/审核人）。\nRLS 为 select_any_auth：登录用户可读。写档案走 update_own_profile 等 RPC，这里只读。",
+        "operationId": "table_profiles",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列（逗号分隔）。Profile 模型依赖这些列，新增字段要同步加进 select",
+            "schema": {
+              "type": "string"
+            },
+            "example": "user_id,name,email,phone,school_id,is_admin,avatar_url,background_url,identity,enroll_year,major_category,major,class_name,class_id,major_node_id"
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "description": "PostgREST 过滤：eq.<uuid> 或 in.(<uuid>,<uuid>)",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "name": "class_id",
+            "in": "query",
+            "required": false,
+            "description": "同班名册：eq.<班级 uuid>",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "name": "identity",
+            "in": "query",
+            "required": false,
+            "description": "eq.student（只取学生）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.student"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "排序，如 name.asc",
+            "schema": {
+              "type": "string"
+            },
+            "example": "name.asc"
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": false,
+            "description": "取单行（maybeSingle）：application/vnd.pgrst.object+json；不传则返回数组",
+            "schema": {
+              "type": "string"
+            },
+            "example": "application/vnd.pgrst.object+json"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数组；带 Accept: application/vnd.pgrst.object+json 时为单个对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/classes": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "班级列表（注册 / 改就读信息的选择器）",
+        "description": "先选学校再选班级。**刻意不过滤 is_active**：停用的班不能再被选进去，但已在停用班里的学生仍要看见自己那个班。",
+        "operationId": "table_classes",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列",
+            "schema": {
+              "type": "string"
+            },
+            "example": "id,school_id,major_node_id,name,is_active"
+          },
+          {
+            "name": "school_id",
+            "in": "query",
+            "required": false,
+            "description": "eq.<学校 uuid>",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "排序",
+            "schema": {
+              "type": "string"
+            },
+            "example": "name.asc"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数据行数组；带 Prefer: count=exact 时 Content-Range 含总数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/schools": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "学校列表",
+        "description": "注册与档案改校的选择器；已登录与未登录（anon）都可读。客户端缓存 10 分钟。",
+        "operationId": "table_schools",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列",
+            "schema": {
+              "type": "string"
+            },
+            "example": "id,name,is_active"
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "description": "eq.true 只看启用中的学校",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.true"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "排序",
+            "schema": {
+              "type": "string"
+            },
+            "example": "name.asc"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数据行数组；带 Prefer: count=exact 时 Content-Range 含总数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/subject_nodes": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "科目树（公共学科 / 专业大类 / 专业 / 课程四层）",
+        "description": "扁平返回，parent_id 自引用，由客户端组装成树。题目可挂任意层级（0075），筛选值只有一个 nodeId。",
+        "operationId": "table_subject_nodes",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列",
+            "schema": {
+              "type": "string"
+            },
+            "example": "id,parent_id,scope,kind,name,sort_order,is_frozen"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "排序",
+            "schema": {
+              "type": "string"
+            },
+            "example": "sort_order.asc,name.asc"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数据行数组；带 Prefer: count=exact 时 Content-Range 含总数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/tags": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "知识点标签词表",
+        "description": "标签是树（parent_id），可挂在任意科目节点下（0096）。客户端按当前科目收口。",
+        "operationId": "table_tags",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列",
+            "schema": {
+              "type": "string"
+            },
+            "example": "id,name,parent_id,subject_node_id,sort_order"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "排序",
+            "schema": {
+              "type": "string"
+            },
+            "example": "sort_order.asc,name.asc"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数据行数组；带 Prefer: count=exact 时 Content-Range 含总数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/questions": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "题目详情（当前已发布版本）",
+        "description": "反向嵌入的外键 hint 必须是 `!fk_questions_current_version`（走 questions.current_published_version_id → question_versions.id），与列表查询的正向 hint 不是同一个，写错会 300。\n`!inner` 与显式 version.status=published 都不能省：前者让内嵌过滤能剔除主行，后者抵消 RLS 对作者本人旧版本的放行。\n配合 Accept: application/vnd.pgrst.object+json 取单行（maybeSingle）。",
+        "operationId": "table_questions",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列 + 嵌入（含外键 hint）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "id,school_id,course_node_id,state,school:schools(name),version:question_versions!fk_questions_current_version!inner(id,version_no,qtype,difficulty,content,published_at,status,created_by,version_tags(tag_name))"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "eq.<题目 uuid>",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "description": "eq.live（题目在线）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.live"
+          },
+          {
+            "name": "version.status",
+            "in": "query",
+            "required": false,
+            "description": "eq.published（当前版本已入库）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.published"
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": false,
+            "description": "取单行（maybeSingle）：application/vnd.pgrst.object+json；不传则返回数组",
+            "schema": {
+              "type": "string"
+            },
+            "example": "application/vnd.pgrst.object+json"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数组；带 Accept: application/vnd.pgrst.object+json 时为单个对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/question_versions": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "题库列表（已入库题目分页查询）",
+        "description": "列表查询必须带外键 hint `questions!question_versions_question_id_fkey`：questions ↔ question_versions 是双外键，不带会让 PostgREST 返回 300。\n版本上嵌 `version_tags(tag_name)` 与 `question:questions!...!inner(...)`；!inner 让 question.state / course_node_id 等内嵌过滤能剔除主行。\n带 Prefer: count=exact 时响应头 Content-Range 给出总数（分页需要）。",
+        "operationId": "table_question_versions",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列 + 嵌入（含外键 hint）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "id,question_id,version_no,qtype,difficulty,content,published_at,version_tags(tag_name),question:questions!question_versions_question_id_fkey!inner(id,school_id,course_node_id,state,school:schools(name))"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "eq.published",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.published"
+          },
+          {
+            "name": "question.state",
+            "in": "query",
+            "required": false,
+            "description": "eq.live",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.live"
+          },
+          {
+            "name": "qtype",
+            "in": "query",
+            "required": false,
+            "description": "in.(single_choice,multiple_choice,…)",
+            "schema": {
+              "type": "string"
+            },
+            "example": "in.(single_choice,multiple_choice)"
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "required": false,
+            "description": "in.(1,2,3)",
+            "schema": {
+              "type": "string"
+            },
+            "example": "in.(1,2,3)"
+          },
+          {
+            "name": "search_text",
+            "in": "query",
+            "required": false,
+            "description": "ilike.*关键词*（题干全文检索）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "ilike.*网络*"
+          },
+          {
+            "name": "question.course_node_id",
+            "in": "query",
+            "required": false,
+            "description": "in.(<节点 uuid>,…)（子树已在客户端展开）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "in.(00000000-0000-0000-0000-000000000000)"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "in.(<版本 uuid>,…)（按标签命中的版本 id 过滤）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "in.(00000000-0000-0000-0000-000000000000)"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "排序",
+            "schema": {
+              "type": "string"
+            },
+            "example": "published_at.desc"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "分页大小",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 10
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "偏移量",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 0
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "required": false,
+            "description": "count=exact：让响应头 Content-Range 带上总数",
+            "schema": {
+              "type": "string"
+            },
+            "example": "count=exact"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数据行数组；带 Prefer: count=exact 时 Content-Range 含总数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/version_tags": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "题目版本 ↔ 知识点标签",
+        "description": "标签是多对多，PostgREST 无法在过滤层直接 join：客户端先在这里取命中的 version_id，再拿 id=in.(...) 去筛 question_versions。",
+        "operationId": "table_version_tags",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列（只需 version_id）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "version_id"
+          },
+          {
+            "name": "tag_id",
+            "in": "query",
+            "required": false,
+            "description": "eq.<标签 uuid>",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数据行数组；带 Prefer: count=exact 时 Content-Range 含总数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/review_materials": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "复习资料列表（搜索 / 筛选 / 分页）",
+        "description": "`schools(name)` 可以直接嵌（review_materials.school_id 有外键）；creator_id 指向 auth.users，与 profiles 没有外键，只能另查一次。\nRLS 自动限定可见范围（全市共享，未发布的只有作者与管理员看得到），不要手工加可见性过滤。\n带 Prefer: count=exact 时响应头 Content-Range 给出总数。",
+        "operationId": "table_review_materials",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列 + 嵌入",
+            "schema": {
+              "type": "string"
+            },
+            "example": "id,object_key,bucket,size,mime,title,description,kind,course_node_id,creator_id,school_id,download_count,created_at,schools(name)"
+          },
+          {
+            "name": "course_node_id",
+            "in": "query",
+            "required": false,
+            "description": "in.(<节点 uuid>,…)，子树已在客户端展开",
+            "schema": {
+              "type": "string"
+            },
+            "example": "in.(00000000-0000-0000-0000-000000000000)"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "in.(pdf,word,sheet,slide,image,audio,video,other)",
+            "schema": {
+              "type": "string"
+            },
+            "example": "in.(pdf,image)"
+          },
+          {
+            "name": "search_text",
+            "in": "query",
+            "required": false,
+            "description": "ilike.*关键词*（标题+简介生成列，已 lower）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "ilike.*网络*"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "排序",
+            "schema": {
+              "type": "string"
+            },
+            "example": "created_at.desc"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "分页大小",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 20
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "偏移量",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 0
+          },
+          {
+            "name": "Prefer",
+            "in": "header",
+            "required": false,
+            "description": "count=exact：让响应头 Content-Range 带上总数",
+            "schema": {
+              "type": "string"
+            },
+            "example": "count=exact"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数据行数组；带 Prefer: count=exact 时 Content-Range 含总数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/practice_sessions": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "练习记录列表",
+        "description": "RLS 自动限定为本人行；按 started_at 倒序分页。scored=false 表示课堂讲练（不计分）。",
+        "operationId": "table_practice_sessions",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列",
+            "schema": {
+              "type": "string"
+            },
+            "example": "id,source,status,started_at,submitted_at,duration_ms,total_count,answered_count,correct_count,scored"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "排序",
+            "schema": {
+              "type": "string"
+            },
+            "example": "started_at.desc"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "分页大小",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 20
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "偏移量",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数据行数组；带 Prefer: count=exact 时 Content-Range 含总数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/rest/v1/question_reports": {
+      "get": {
+        "tags": [
+          "数据表（PostgREST）"
+        ],
+        "summary": "我在某道题上提过的最近一条纠错反馈",
+        "description": "**必须显式按 reporter_id 过滤**：0084 起 RLS 也放行别人的行（让审题人看见教师申诉），不加这一条会把别人的反馈当成「我的」。配合 Accept: application/vnd.pgrst.object+json 取单行。",
+        "operationId": "table_question_reports",
+        "parameters": [
+          {
+            "name": "select",
+            "in": "query",
+            "required": true,
+            "description": "返回列",
+            "schema": {
+              "type": "string"
+            },
+            "example": "id,status,category,content,resolve_note,resolved_at,created_at"
+          },
+          {
+            "name": "question_id",
+            "in": "query",
+            "required": false,
+            "description": "eq.<题目 uuid>",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "name": "reporter_id",
+            "in": "query",
+            "required": false,
+            "description": "eq.<我的 uid>（必须显式过滤）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "eq.00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "排序",
+            "schema": {
+              "type": "string"
+            },
+            "example": "created_at.desc"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "取最近一条",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 1
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": false,
+            "description": "取单行（maybeSingle）：application/vnd.pgrst.object+json；不传则返回数组",
+            "schema": {
+              "type": "string"
+            },
+            "example": "application/vnd.pgrst.object+json"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "数组；带 Accept: application/vnd.pgrst.object+json 时为单个对象",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/oss/sign": {
+      "servers": [
+        {
+          "url": "{apiBaseUrl}",
+          "description": "网页端 API（生产 https://myquiz.cn；开发 http://localhost:3000）",
+          "variables": {
+            "apiBaseUrl": {
+              "default": "https://myquiz.cn",
+              "description": "Next.js 站点地址（Env.apiBaseUrl）"
+            }
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "文件上传（OSS）"
+        ],
+        "summary": "获取 OSS 直传签名（Bearer 鉴权）",
+        "description": "AccessKey/Bucket/Endpoint 只存在于网页端服务端，客户端拿到的是一次性的 policy 与 signature，对象 key 由服务端生成（`{prefix}YYYY/MM/<uuid>.<ext>`）。\n用途与上限见网页端 lib/media-spec.js：question_media（图片 20MB/音频 200MB/视频 1GB/文档 200MB）、avatar（≤5MB）、profile_background（≤8MB）。\nFlutter 端先请求本接口，再把返回的 fields 原样、按序放进 multipart（file 最后）POST 到 uploadUrl。\n4xx/5xx 返回 `{error: \"中文文案\"}`；客户端在连接失败时会回退到 SHARE_BASE_URL 再试一次。",
+        "operationId": "web_oss_sign",
+        "security": [
+          {
+            "supabaseBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OssSignRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "签名成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OssSignResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "未知用途 / 不支持的文件类型 / 文件过大 / 请求体不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登录或会话过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "只有教师可以上传复习资料（purpose=material）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务端未配置 OSS 环境变量等内部错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "servers": [
+        {
+          "url": "{ossUploadUrl}",
+          "description": "POST /api/oss/sign 返回的 uploadUrl（桶根地址）；重新取签名后整体替换",
+          "variables": {
+            "ossUploadUrl": {
+              "default": "https://mianyang-question-bank.oss-cn-chengdu.aliyuncs.com",
+              "description": "签名接口返回的 uploadUrl"
+            }
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "文件上传（OSS）"
+        ],
+        "summary": "OSS 预签名直传（multipart/form-data）",
+        "description": "把 POST /api/oss/sign 返回的 fields **全部、按原顺序**作为表单字段，`file` 放在最后一个字段。\n顺序错了或 file 不在最后，OSS 会以 400 结束。policy 已固定 key / Content-Type / size range，只允许写这一个对象。\n成功标准是 HTTP 200（policy 里已固定 success_action_status=200）。",
+        "operationId": "oss_upload_post",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "key",
+                  "policy",
+                  "OSSAccessKeyId",
+                  "signature",
+                  "Content-Type",
+                  "file"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "服务端生成的对象 key（如 avatars/2026/12/xxx.png）"
+                  },
+                  "policy": {
+                    "type": "string",
+                    "description": "Base64 policy"
+                  },
+                  "OSSAccessKeyId": {
+                    "type": "string",
+                    "description": "STS / 子账号 AccessKeyId（服务端下发）"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "description": "HMAC-SHA1 签名"
+                  },
+                  "Content-Type": {
+                    "type": "string",
+                    "description": "必须与签名时的 mime 完全一致"
+                  },
+                  "success_action_status": {
+                    "type": "string",
+                    "description": "固定 200"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "文件本体，必须放最后"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "上传成功（空响应体）"
+          },
+          "400": {
+            "description": "policy 校验失败 / 字段顺序错误 / 文件过大"
+          }
+        }
+      }
+    },
+    "/client/latest.json": {
+      "servers": [
+        {
+          "url": "https://{ossHost}",
+          "description": "阿里云 OSS 公网域名（Env.ossPublicHost）",
+          "variables": {
+            "ossHost": {
+              "default": "mianyang-question-bank.oss-cn-chengdu.aliyuncs.com",
+              "description": "OSS 公网 CNAME / 默认域名，不带协议"
+            }
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "客户端更新"
+        ],
+        "summary": "客户端版本清单",
+        "description": "由发布流水线写入 OSS；客户端带时间戳绕 CDN 缓存。Android 资产的 url 指向网页端 /download/apk 落地页，Windows 指向 OSS 直链。",
+        "operationId": "oss_update_manifest",
+        "security": [],
+        "parameters": [
+          {
+            "name": "t",
+            "in": "query",
+            "required": false,
+            "description": "缓存戳（毫秒时间戳），绕开 CDN 旧缓存",
+            "schema": {
+              "type": "integer"
+            },
+            "example": 1765000000000
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "版本清单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateManifest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "清单尚未发布"
+          }
+        }
+      }
+    },
+    "/{objectKey}": {
+      "servers": [
+        {
+          "url": "https://{ossHost}",
+          "description": "阿里云 OSS 公网域名（Env.ossPublicHost）",
+          "variables": {
+            "ossHost": {
+              "default": "mianyang-question-bank.oss-cn-chengdu.aliyuncs.com",
+              "description": "OSS 公网 CNAME / 默认域名，不带协议"
+            }
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "文件上传（OSS）"
+        ],
+        "summary": "读取媒体对象（题目图片/音视频/附件、头像、资料）",
+        "description": "公开只读，无需鉴权。objectKey 形如 `qbank/2026/12/xxx.png`、`avatars/…`、`backgrounds/…`、`materials/…`。图片可带 OSS 图片处理参数。",
+        "operationId": "oss_object_get",
+        "security": [],
+        "parameters": [
+          {
+            "name": "objectKey",
+            "in": "path",
+            "required": true,
+            "description": "对象 key（可包含斜杠）",
+            "schema": {
+              "type": "string"
+            },
+            "example": "qbank/2026/12/00000000-0000-0000-0000-000000000000.png"
+          },
+          {
+            "name": "x-oss-process",
+            "in": "query",
+            "required": false,
+            "description": "OSS 图片处理，如缩放/质量/格式",
+            "schema": {
+              "type": "string"
+            },
+            "example": "image/resize,w_800/quality,q_80/format,webp"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "对象内容（二进制）"
+          },
+          "404": {
+            "description": "对象不存在"
+          }
+        }
+      }
+    }
+  }
+}

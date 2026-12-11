@@ -1,4 +1,4 @@
-// 刷题页的收藏按钮（心形）。状态来自全局 FavoriteStore，点击带 toast。
+// 刷题页的收藏按钮（星标）。状态来自全局 FavoriteStore，点击带 toast。
 //
 // 从 PracticeBottomBar 抽出来：收藏状态与回调本来就是一处读取，
 // 抽成组件后三个底部条（作答 / 反馈 / 批量）可以共用同一枚按钮。
@@ -18,19 +18,22 @@ class PracticeFavoriteButton extends StatelessWidget {
 
   final String questionId;
 
-  /// 反馈条上的前景色；null 时按收藏状态取主色/中性色。
+  /// 未收藏时的颜色；已收藏固定为语义红。
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final isFavorite = context.select<FavoriteStore, bool>(
       (store) => store.isFavorite(questionId),
     );
     return PracticeIconAction(
-      icon: isFavorite ? Icons.favorite : Icons.favorite_border,
+      icon: favoriteStarIcon(isFavorite),
       tooltip: isFavorite ? '取消收藏' : '收藏本题',
-      color: color ?? (isFavorite ? scheme.primary : null),
+      color: favoriteStarColor(
+        context,
+        isFavorite: isFavorite,
+        unfavoritedColor: color,
+      ),
       onPressed: () => toggleFavoriteWithToast(
         context,
         questionId: questionId,

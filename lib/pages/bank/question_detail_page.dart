@@ -153,7 +153,6 @@ class _QuestionDetailPageState extends State<QuestionDetailPage> {
     final favorite = context.select<FavoriteStore, bool>(
       (store) => store.isFavorite(widget.questionId),
     );
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -207,8 +206,8 @@ class _QuestionDetailPageState extends State<QuestionDetailPage> {
               ),
               tooltip: favorite ? '取消收藏' : '收藏',
               icon: Icon(
-                favorite ? Icons.favorite : Icons.favorite_border,
-                color: favorite ? scheme.primary : null,
+                favoriteStarIcon(favorite),
+                color: favoriteStarColor(context, isFavorite: favorite),
               ),
             ),
           ),

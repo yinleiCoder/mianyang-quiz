@@ -5,6 +5,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
+import 'package:mianyang_quiz/pages/profile/widgets/profile_sliver_header.dart';
 
 class ProfileLoadingScaffold extends StatelessWidget {
   const ProfileLoadingScaffold({super.key, required this.onSettings});
@@ -15,6 +16,7 @@ class ProfileLoadingScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: CustomScrollView(
+        physics: ProfileSliverHeader.scrollPhysics,
         slivers: [
           SliverAppBar(
             pinned: true,

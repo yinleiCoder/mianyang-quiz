@@ -84,7 +84,9 @@ class FavoriteQuestionTile extends StatelessWidget {
           SizedBox(width: AppMetrics.gapSm.r),
           DuoButton(
             label: '取消收藏',
-            icon: Icons.bookmark_remove_outlined,
+            // 这一列只出现已收藏的题，所以星恒为实心
+            icon: favoriteStarIcon(true),
+            iconColor: favoriteStarColor(context, isFavorite: true),
             variant: DuoButtonVariant.ghost,
             compact: true,
             expand: false,

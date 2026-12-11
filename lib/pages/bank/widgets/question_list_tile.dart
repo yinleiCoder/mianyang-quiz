@@ -1,7 +1,7 @@
 // 题库列表的一行：一张可点的题卡。
 //
 // 职责：把 QuestionBrief 排成「题型徽标 + 难度 + 题干摘要 + 科目路径 + 题源学校 + 标签」，
-// 右侧给一枚收藏心形按钮。
+// 右侧给一枚收藏星标按钮。
 // 不负责：取数、筛选、翻页（都在 BankPage）；也不认识 FavoriteStore——
 // 收藏状态与回调由调用方传入，卡片只负责画，以及上报"卡片被点了/心被点了"。
 //
@@ -123,7 +123,7 @@ class QuestionListTile extends StatelessWidget {
             ),
           ),
           SizedBox(width: AppMetrics.gapSm.r),
-          // 选题模式下收藏心形让位给勾选框：两个都是"点右边这一小块"，摆一起必然点错。
+          // 选题模式下收藏星标让位给勾选框：两个都是"点右边这一小块"，摆一起必然点错。
           // 收藏在选题时也用不上（讲练不写收藏），所以不是"暂时藏起来"而是"换掉"。
           if (selected == null)
             _FavoriteButton(isFavorite: isFavorite, onToggle: onToggleFavorite)
@@ -153,7 +153,7 @@ class _SelectionMark extends StatelessWidget {
   }
 }
 
-/// 收藏心形。
+/// 收藏星标。
 ///
 /// 请求中**不禁用**：FavoriteStore 已经做了乐观更新，图标在点击瞬间就变，
 /// 禁用只会让人以为点漏了。成功后由调用方 toast。
@@ -172,9 +172,13 @@ class _FavoriteButton extends StatelessWidget {
       iconSize: 22.r,
       tooltip: isFavorite ? '取消收藏' : '收藏',
       icon: Icon(
-        isFavorite ? Icons.favorite : Icons.favorite_border,
-        // 已收藏才上品牌色；未收藏用中性色，不跟题干抢注意力
-        color: isFavorite ? scheme.primary : scheme.onSurfaceVariant,
+        favoriteStarIcon(isFavorite),
+        // 已收藏用语义红；未收藏用中性色，不跟题干抢注意力
+        color: favoriteStarColor(
+          context,
+          isFavorite: isFavorite,
+          unfavoritedColor: scheme.onSurfaceVariant,
+        ),
       ),
     );
   }

@@ -1,4 +1,4 @@
-// 语义色：M3 的 ColorScheme 里没有「成功」「警告」这两个角色，而刷题类应用必须有。
+// 语义色：M3 的 ColorScheme 里没有「成功」「警告」「收藏」这些角色，而刷题类应用必须有。
 //
 // **为什么不能拿 tertiary 顶替**：`ColorScheme.fromSeed` 的 tertiary 是从种子色
 // 色相旋转 + 补色派生出来的。deepPurple 种子派生出的 tertiary 是**粉红色**，
@@ -19,6 +19,7 @@ class SemanticColors extends ThemeExtension<SemanticColors> {
     required this.warning,
     required this.warningContainer,
     required this.onWarningContainer,
+    required this.favorite,
   });
 
   /// 正向强调：答对、已掌握、达标。用于图标、文字与边框。
@@ -33,6 +34,10 @@ class SemanticColors extends ThemeExtension<SemanticColors> {
   final Color warningContainer;
   final Color onWarningContainer;
 
+  /// 收藏：星标填充色。它不是错误态，别用 error 顶替——
+  /// 收藏是正向动作，且 error 在暗色下偏亮红，语义也读不通。
+  final Color favorite;
+
   /// 亮色。绿色取 Material Green 800/100/900 —— 在白底上对比度足够，
   /// 且与 error 的红色在色相上相隔足够远，色觉障碍用户也能区分。
   static const SemanticColors light = SemanticColors(
@@ -42,6 +47,8 @@ class SemanticColors extends ThemeExtension<SemanticColors> {
     warning: Color(0xFFB26A00),
     warningContainer: Color(0xFFFFE0B2),
     onWarningContainer: Color(0xFF7A4F00),
+    // 收藏红取 Material Red 700：白底上做图标对比度足够
+    favorite: Color(0xFFD32F2F),
   );
 
   /// 暗色。底色换成深绿、前景换成浅绿——直接把亮色那套放暗色上会看不清。
@@ -52,6 +59,8 @@ class SemanticColors extends ThemeExtension<SemanticColors> {
     warning: Color(0xFFFFCC80),
     warningContainer: Color(0xFF7A4F00),
     onWarningContainer: Color(0xFFFFE0B2),
+    // 暗色换 Red 300：深底上更亮、仍能读出红色
+    favorite: Color(0xFFE57373),
   );
 
   @override
@@ -62,6 +71,7 @@ class SemanticColors extends ThemeExtension<SemanticColors> {
     Color? warning,
     Color? warningContainer,
     Color? onWarningContainer,
+    Color? favorite,
   }) => SemanticColors(
     success: success ?? this.success,
     successContainer: successContainer ?? this.successContainer,
@@ -69,6 +79,7 @@ class SemanticColors extends ThemeExtension<SemanticColors> {
     warning: warning ?? this.warning,
     warningContainer: warningContainer ?? this.warningContainer,
     onWarningContainer: onWarningContainer ?? this.onWarningContainer,
+    favorite: favorite ?? this.favorite,
   );
 
   @override
@@ -83,6 +94,7 @@ class SemanticColors extends ThemeExtension<SemanticColors> {
       warningContainer: Color.lerp(warningContainer, other.warningContainer, t)!,
       onWarningContainer:
           Color.lerp(onWarningContainer, other.onWarningContainer, t)!,
+      favorite: Color.lerp(favorite, other.favorite, t)!,
     );
   }
 }

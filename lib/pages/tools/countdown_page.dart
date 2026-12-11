@@ -153,9 +153,14 @@ class _CountdownPageState extends State<CountdownPage>
                 ],
               ),
         body: _immersive
-            ? CountdownImmersive(
-                controller: _controller,
-                onExit: () => _setImmersive(false),
+            // 全屏形态同样必须订阅控制器：它每秒 notify 一次，没人重建的话
+            // 数字/进度环/闪烁/开始暂停图标会停在进入全屏那一刻。
+            ? ListenableBuilder(
+                listenable: _controller,
+                builder: (context, _) => CountdownImmersive(
+                  controller: _controller,
+                  onExit: () => _setImmersive(false),
+                ),
               )
             : SafeArea(
                 child: ListenableBuilder(

@@ -1,4 +1,4 @@
-// 收藏按钮的动作：切换 + 把结果 toast 出来。
+// 收藏按钮的动作（切换 + toast）与星标口径（图标 + 颜色）。
 //
 // 为什么是独立函数而不是各页写一遍：收藏按钮出现在题库列表、题目详情、练习反馈条
 // 三处，文案（已收藏 / 已取消收藏）与失败处理必须逐字一致，
@@ -14,6 +14,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mianyang_quiz/utils/utils.dart';
+import 'package:mianyang_quiz/values/values.dart';
 
 Future<void> toggleFavoriteWithToast(
   BuildContext context, {
@@ -30,3 +31,18 @@ Future<void> toggleFavoriteWithToast(
     messenger.showSnackBar(SnackBar(content: Text(error.message)));
   }
 }
+
+/// 收藏星标的统一图标：已收藏实心、未收藏空心。
+///
+/// 题库列表、题目详情、刷题底栏、收藏列表都从这里取；
+/// 评论点赞的心形与退出面板的「保留进度」书签不归这条口径管。
+IconData favoriteStarIcon(bool isFavorite) =>
+    isFavorite ? Icons.star : Icons.star_border;
+
+/// 收藏星标的统一颜色：已收藏恒为语义红；未收藏用调用方给的中性色，
+/// null = 继承外层 IconTheme。
+Color? favoriteStarColor(
+  BuildContext context, {
+  required bool isFavorite,
+  Color? unfavoritedColor,
+}) => isFavorite ? context.semantic.favorite : unfavoritedColor;

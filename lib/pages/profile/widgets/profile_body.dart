@@ -72,6 +72,7 @@ class ProfileBody extends StatelessWidget {
             Expanded(
               child: CustomScrollView(
                 controller: controller,
+                physics: ProfileSliverHeader.scrollPhysics,
                 slivers: [content],
               ),
             ),
@@ -83,6 +84,7 @@ class ProfileBody extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         controller: controller,
+        physics: ProfileSliverHeader.scrollPhysics,
         slivers: [
           ProfileSliverHeader(
             profile: profile,

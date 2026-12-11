@@ -165,10 +165,10 @@ class AppDependencies {
   /// 路由守卫已经在 isReady 为 false 时挂起，页面自己显示加载态即可。
   void startSession() {
     authStore.bootstrap();
-    // 看板与档案**并行预取**：两者互不依赖，串行会让首页首屏多等一个来回。
-    // 会话令牌在 Supabase.initialize 时已从本地恢复，RPC 自己会校验；
-    // 首页 post-frame 的那次 refresh 与这里共享同一个 Future（见 DashboardStore）。
-    dashboardStore.refresh(silent: true);
+    // 看板与档案**并行预取**（互不依赖）。只在会话已就绪时发：recoverSession()
+    // 不 await，冷启动此刻可能没有会话，以 anon 调 practice_dashboard 会 42501；
+    // 未登录/未恢复时跳过，登录后首页 post-frame 会补拉。
+    if (authStore.isSignedIn) dashboardStore.refresh(silent: true);
     // 音效与上面三个本机偏好都存本地，启动时恢复一次（失败保持默认）
     sfxService.load();
     practicePrefsStore.load();

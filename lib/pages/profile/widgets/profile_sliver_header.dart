@@ -52,6 +52,16 @@ class ProfileSliverHeader extends StatefulWidget {
   /// 展开高度（设计稿像素）。260 是 2026-12-02 从 340 收下来的值。
   static const double expandedHeight = 260;
 
+  /// 「我的」页所有滚动视图共用的物理。**stretch 依赖它**：
+  /// SliverAppBar 的 stretch 靠 SliverConstraints.overlap 实现，而 overlap
+  /// 只在顶部过卷（pixels < 0）时非 0；Android 默认的 Clamping 把 pixels 钳在 0，
+  /// 所以拉伸与回弹都不会发生。Bouncing 的 applyBoundaryConditions 恒返回 0：
+  /// 允许过卷，也不派发 OverscrollNotification，因此不会与 M3 的整页拉伸指示器叠加。
+  /// parent 用 AlwaysScrollable：内容不足一屏时也能拖出回弹。
+  static const scrollPhysics = BouncingScrollPhysics(
+    parent: AlwaysScrollableScrollPhysics(),
+  );
+
   @override
   State<ProfileSliverHeader> createState() => _ProfileSliverHeaderState();
 }

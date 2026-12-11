@@ -34,13 +34,13 @@ class DuoButton extends StatelessWidget {
     this.onPressed,
     this.variant = DuoButtonVariant.primary,
     this.icon,
+    this.iconColor,
     this.expand = true,
     this.loading = false,
     this.compact = false,
     this.trailing,
     this.padding,
   });
-
   /// 按钮文案，单行，过长省略（不换行，按钮高度才不会抖）。
   final String label;
 
@@ -52,6 +52,7 @@ class DuoButton extends StatelessWidget {
   final DuoButtonVariant variant;
 
   final IconData? icon;
+  final Color? iconColor; // 覆盖左侧图标颜色；null 跟随按钮前景色
   final bool expand;
   final bool loading;
   final bool compact;
@@ -133,7 +134,7 @@ class DuoButton extends StatelessWidget {
           )
         : icon == null
         ? null
-        : Icon(icon, size: 20.r, color: fg);
+        : Icon(icon, size: 20.r, color: iconColor ?? fg);
 
     final text = Text(
       label,

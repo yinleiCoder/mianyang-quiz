@@ -148,6 +148,35 @@ void main() {
     expect(find.text('倒计时'), findsOneWidget);
     expect(wake.last, isFalse);
   });
+
+  testWidgets('全屏投影：计时数字与按钮状态跟着控制器刷新', (tester) async {
+    var now = DateTime(2026, 12, 10, 8);
+    await _pump(
+      tester,
+      clock: () => now,
+      onAlarm: () async {},
+      onWakeLock: (_) async {},
+    );
+
+    await tester.tap(find.byTooltip('全屏投影'));
+    await tester.pumpAndSettle();
+    expect(find.text('05:00'), findsOneWidget);
+
+    // 全屏形态必须订阅控制器：开始时图标变暂停，之后数字随整秒推进。
+    await tester.tap(find.byTooltip('开始/继续'));
+    await tester.pump();
+    expect(find.byTooltip('暂停'), findsOneWidget);
+
+    now = now.add(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('04:55'), findsOneWidget);
+    expect(find.text('进行中'), findsOneWidget);
+
+    // 暂停收尾：避免测试结束时还挂着 Timer.periodic。
+    await tester.tap(find.byTooltip('暂停'));
+    await tester.pump();
+    expect(find.text('已暂停'), findsOneWidget);
+  });
 }
 
 Future<void> _pressPrimary(WidgetTester tester) async {
