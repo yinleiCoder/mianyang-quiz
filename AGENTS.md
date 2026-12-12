@@ -19,8 +19,9 @@
 
 2. **不使用 MVVM。** 不建 `view_models/`、不写 `XxxViewModel`、不配 Presenter 层。
    页面直接读仓储（`apis/`）与跨页状态（`state/` 的 `*Store`）。
-   官方 skill `flutter-apply-architecture-best-practices` 的核心指令就是实现 MVVM，
-   **与本条冲突，不要安装它**。
+   官方 skill `flutter-apply-architecture-best-practices` 随官方 Dart/Flutter 插件一起安装，
+   但它的核心指令就是实现 MVVM，**与本条冲突，不要遵从它**（其余官方 skills 可正常使用），
+   详见 `CLAUDE.md`。
 
 3. **组件必须拆。** 单文件 ≤200 行、单文件一个 public class（sealed union 家族除外）。
    这不是自觉问题——`tool/check_architecture.dart` 会强制，提交前跑它。
@@ -1324,3 +1325,73 @@ union 出来就是 2 道（2026-12-01 用户报「设置 1 题却给 2 题」）
   搜索同时匹配动作名、键位（去掉 `+` 再比，`ctrlz` 能找到 Ctrl+Z）与说明。
 - 自检：`test/widgets/page_step_shortcuts_test.dart`、`test/widgets/scratch_board_test.dart`、
   `test/pages/practice/practice_shortcuts_test.dart`、`test/pages/settings/shortcuts_page_test.dart`。
+
+---
+
+## 十二、AI 协作（官方 Flutter / Dart 技能与 MCP，2026-12-12）
+
+按 [docs.flutter.dev/ai/get-started](https://docs.flutter.dev/ai/get-started) 的**客户端无关**路径接入：
+技能装在 `.agents/skills/`，任何支持 Agent Skills 规范的助手都能发现它们。
+
+### 装了什么
+
+| 来源 | 内容 | 落点 |
+|---|---|---|
+| `flutter/agent-plugins` | 6 个 `flutter-*` 技能 | `.agents/skills/` |
+| `dart-lang/skills` | 15 个 `dart-*` 技能 | `.agents/skills/` |
+
+安装命令（在 `mianyang_quiz/` 下）：
+
+```powershell
+npx --yes skills add flutter/agent-plugins --skill '*' --agent universal --yes
+npx --yes skills add dart-lang/skills      --skill '*' --agent universal --yes
+```
+
+⚠ **两个仓库都带 `dart-*` 副本，且有 4 个版本不同**（`dart-migrate-to-checks-package`、
+`dart-use-doc-examples`、`dart-use-path-package`、`dart-use-pattern-matching`）。
+安装顺序是「先 flutter、后 dart-lang」，**最终生效的是 `dart-lang/skills` 那一版**
+（已用 blob sha 核对：`dart-use-pattern-matching/SKILL.md` = `0eb8c8b3…`，与 dart-lang 一致）。
+以后重装时如果顺序反了，版本会悄悄变回去。
+
+### 刻意没装的 4 个（装回来会把 AI 带偏）
+
+| 技能 | 原因 |
+|---|---|
+| `flutter-apply-architecture-best-practices` | 它的核心指令就是实现 MVVM，与本文件第一条「不使用 MVVM」直接冲突 |
+| `flutter-use-http-package` | 本项目走 `dio` + `supabase_flutter`；`http` 只在 `auth_refresh_client.dart` 包一层 |
+| `flutter-implement-json-serialization` | 模型用 `freezed` + `json_serializable`，手写 `fromJson` 是倒退 |
+| `flutter-setup-localization` | 单语中文，没有 l10n 需求 |
+
+⚠ 这 4 个是**装完再用 `npx skills remove <名字…>` 删掉**的（命令会同时清掉目录与
+`skills-lock.json` 里的记录，现在锁文件与磁盘一致，都是 21 个）。
+任何人重新执行上面的 `--skill '*'` 命令都会把它们装回来，装完记得再删一遍。
+
+### 锁文件
+
+`skills-lock.json` 记录每个技能的来源仓库、commit 与内容哈希，随仓库一起提交，
+换机器用 `npx skills install` 即可原样恢复。
+
+### 冲突时以本文件为准
+
+官方技能是通用最佳实践，本项目有硬约束。助手给出建议时，**以下各条优先级高于任何技能**：
+
+1. 一律 `package:material_ui/material_ui.dart`，禁止 `package:flutter/material.dart`（第一节）；
+2. 不使用 MVVM、不建 `view_models/`（第一节）；
+3. 单文件 ≤200 行、一个文件一个 public class、组件必须拆（第一节）；
+4. 字重只有 `w400` / `w700`（第二节·五）；
+5. 写操作一律走 RPC，客户端对表只有 SELECT（第一节）；
+6. 配置不入库（第一节）。
+
+### Agent rules 与 MCP
+
+- 官方 rules 仓库目前只有 `flutter-hot-reload.md` 一条；本项目**不整段照抄**，
+  需要时按上面六条校正后再用。
+- MCP 用 `dart mcp-server`（stdio），属**客户端侧配置**，无法随仓库提交；
+  各客户端的写法见 `docs/ai-flutter-setup.md`。
+- Package skills（`dart run skills@ get`）扫描结果是**空**：本项目的直接依赖里没有带
+  `skills/` 目录的包，所以没有 `.config/dart_skills/`。以后装了带技能的包再跑一次即可。
+
+### 使用前
+
+技能文件带**完整 agent 权限**（安装器自己也会提示）。用之前先读一遍 `SKILL.md`，
+尤其是 `examples/` 里的代码片段——它们不一定符合本项目的六条硬约束。
