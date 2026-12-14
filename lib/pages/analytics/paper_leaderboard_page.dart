@@ -4,14 +4,11 @@
 // 不占底部导航的位置（5 个 tab 已满，与考试/复习资料同一个判断）。
 //
 // 数据一次取齐（paper_leaderboard 一个 RPC 回全部：榜单、我的位置、统计、附近段），
-// 切档 = 换 p_scope 重新取一次 —— 服务端按调用者身份夹范围（0077 的 resolve_paper_scope），
-// 客户端不做任何权限判断。
+// 切档 = 换 p_scope 重新取一次 —— 服务端按调用者身份夹范围（resolve_paper_scope）。
+// 0173 起教师班级来自「本校班级」级联选择（不再按任教专业限制），
+// 学生仍不显示选择器（scope=class 由服务端夹到自己班）。
 //
-// 数据页**不套 MaxWidthBox**（同题库/记录页）：榜单要铺满窗口宽度，
-// 窄屏时它本来就是全宽，宽屏上多出来的宽度给"学校/用时"那一列。
-//
-// 排版拆成三个文件（页面本体只负责取数与编排）：抬头、我的位置、榜单主体。
-// 这是架构守卫的 200 行上限逼出来的拆分——顺带也让每块各管一摊。
+// 排版拆成模块私有组件（页面本体只负责取数与编排），守住 200 行上限。
 
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,14 +16,20 @@ import 'package:mianyang_quiz/utils/utils.dart';
 import 'package:mianyang_quiz/values/values.dart';
 import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/apis/apis.dart';
+import 'package:mianyang_quiz/state/state.dart';
 import 'package:mianyang_quiz/widgets/widgets.dart';
-import 'package:mianyang_quiz/pages/analytics/widgets/leaderboard_headline.dart';
-import 'package:mianyang_quiz/pages/analytics/widgets/leaderboard_list.dart';
-import 'package:mianyang_quiz/pages/analytics/widgets/my_rank_card.dart';
+import 'package:mianyang_quiz/pages/analytics/state/paper_scope_controller.dart';
+import 'package:mianyang_quiz/pages/analytics/widgets/class_scope_picker.dart';
+import 'package:mianyang_quiz/pages/analytics/widgets/leaderboard_content.dart';
+import 'package:mianyang_quiz/pages/analytics/widgets/paper_scope_bar.dart';
 import 'package:provider/provider.dart';
 
 class PaperLeaderboardPage extends StatefulWidget {
-  const PaperLeaderboardPage({super.key, required this.paperId, this.paperTitle});
+  const PaperLeaderboardPage({
+    super.key,
+    required this.paperId,
+    this.paperTitle,
+  });
 
   final String paperId;
 
@@ -40,19 +43,49 @@ class PaperLeaderboardPage extends StatefulWidget {
 class _PaperLeaderboardPageState extends State<PaperLeaderboardPage> {
   AsyncValue<PaperLeaderboard> _state = const AsyncLoading();
   LeaderboardScopeKey _scope = LeaderboardScopeKey.classScope;
+  PaperScopeController? _scopeController;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_scopeController != null) return;
+    final profile = context.read<AuthStore>().profile;
+    if (profile == null) return;
+    final controller = PaperScopeController(
+      analytics: context.read<AnalyticsRepository>(),
+      users: context.read<UserRepository>(),
+      profile: profile,
+    );
+    _scopeController = controller;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap(controller));
+  }
+
+  @override
+  void dispose() {
+    _scopeController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _bootstrap(PaperScopeController controller) async {
+    if (controller.isStaff) {
+      await controller.load(paperId: widget.paperId);
+      if (!mounted) return;
+      if (controller.classId == null) _scope = LeaderboardScopeKey.school;
+    }
+    if (mounted) await _load();
   }
 
   Future<void> _load() async {
     setState(() => _state = const AsyncLoading());
+    final controller = _scopeController;
+    final classId = controller != null && controller.isStaff
+        ? controller.classId
+        : null;
     try {
       final data = await context.read<AnalyticsRepository>().fetchLeaderboard(
         paperId: widget.paperId,
         scope: _scope,
+        classId: classId,
       );
       if (!mounted) return;
       setState(() => _state = AsyncData(data));
@@ -64,38 +97,88 @@ class _PaperLeaderboardPageState extends State<PaperLeaderboardPage> {
 
   void _switchScope(LeaderboardScopeKey key) {
     if (key == _scope) return;
+    final controller = _scopeController;
+    if (key == LeaderboardScopeKey.classScope &&
+        controller != null &&
+        controller.isStaff &&
+        controller.classId == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('本校暂无可选班级，请先绑定学校或联系学校管理员')));
+      return;
+    }
     setState(() => _scope = key);
+    _load();
+  }
+
+  void _onSchoolChanged(String id) {
+    final controller = _scopeController!;
+    controller.selectSchool(id);
+    setState(() {
+      _scope = controller.classId == null
+          ? LeaderboardScopeKey.school
+          : LeaderboardScopeKey.classScope;
+    });
+    _load();
+  }
+
+  void _onClassChanged(String id) {
+    _scopeController!.selectClass(id);
+    setState(() => _scope = LeaderboardScopeKey.classScope);
     _load();
   }
 
   @override
   Widget build(BuildContext context) {
+    final profile = context.select<AuthStore, Profile?>((auth) => auth.profile);
+    final controller = _scopeController;
+    if (profile == null || controller == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.paperTitle ?? '成绩排行')),
+        body: const LoadingState(message: '正在加载档案…'),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(widget.paperTitle ?? '成绩排行')),
-      body: AsyncView<PaperLeaderboard>(
-        state: _state,
-        loadingMessage: '正在取榜单…',
-        onRetry: _load,
-        builder: (board) => ListView(
-          padding: EdgeInsets.all(AppMetrics.pagePadding.r),
+      body: SafeArea(
+        child: Column(
           children: [
-            FilterChipGroup<LeaderboardScopeKey>(
-              items: LeaderboardScopeKey.values,
-              labelOf: (k) => k.label,
-              selectedOf: (k) => k == _scope,
-              onToggle: _switchScope,
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppMetrics.pagePadding.r,
+                AppMetrics.pagePadding.r,
+                AppMetrics.pagePadding.r,
+                0,
+              ),
+              child: ListenableBuilder(
+                listenable: controller,
+                builder: (context, _) => PaperScopeBar(
+                  scopes: LeaderboardScopeKey.values,
+                  scope: _scope,
+                  onScopeChanged: _switchScope,
+                  picker:
+                      controller.isStaff &&
+                          _scope == LeaderboardScopeKey.classScope
+                      ? ClassScopePicker(
+                          schools: controller.schools,
+                          classes: controller.classes,
+                          schoolId: controller.schoolId,
+                          classId: controller.classId,
+                          onSchoolChanged: _onSchoolChanged,
+                          onClassChanged: _onClassChanged,
+                        )
+                      : null,
+                ),
+              ),
             ),
-            SizedBox(height: AppMetrics.gapMd.r),
-            LeaderboardHeadline(board: board),
-            SizedBox(height: AppMetrics.gapMd.r),
-            MyRankCard(
-              viewer: board.viewer,
-              stats: board.stats,
-              scopeLabel: board.scope.label,
-              viewerNote: board.viewerNote,
+            Expanded(
+              child: AsyncView<PaperLeaderboard>(
+                state: _state,
+                loadingMessage: '正在取榜单…',
+                onRetry: _load,
+                builder: (board) => LeaderboardContent(board: board),
+              ),
             ),
-            SizedBox(height: AppMetrics.gapMd.r),
-            LeaderboardList(board: board),
           ],
         ),
       ),

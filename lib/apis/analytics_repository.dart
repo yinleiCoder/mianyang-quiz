@@ -37,9 +37,8 @@ class AnalyticsRepository {
   /// 一份卷子的成绩榜。
   ///
   /// [classId] 只在"全班"档且调用者是教师时需要（学生传了也会被服务端夹到自己班）；
-  /// 教师看班级榜没给班级时服务端报 22023「查看班级榜需要先选择班级」，
-  /// 界面据此出班级选择器——**不要**在这里替它兜底成"全班第一个"，
-  /// 那会让"我到底在看哪个班"变得不可见。
+  /// 教师班级来自「本校班级」级联选择（0173 起不再按任教专业限制），
+  /// 看班级榜没给班级时服务端报 22023——界面应保证选好班再请求，不要替它兜底。
   Future<PaperLeaderboard> fetchLeaderboard({
     required String paperId,
     LeaderboardScopeKey scope = LeaderboardScopeKey.classScope,
@@ -57,6 +56,33 @@ class AnalyticsRepository {
       return PaperLeaderboard.fromJson(data);
     } catch (error) {
       throw mapError(error);
+    }
+  }
+
+  /// 本卷各班的作答人数（paper_class_attempt_counts，0172/0173）。
+  ///
+  /// 成绩榜/试题分析默认选「本卷有作答的班」时用；服务端只回调用者可见（本校）的班级。
+  /// 这是附加信息：失败返回空 Map，不挡榜单与分析的加载。
+  Future<Map<String, int>> fetchClassAttemptCounts({
+    required String paperId,
+  }) async {
+    try {
+      final data = await _client.rpc<dynamic>(
+        'paper_class_attempt_counts',
+        params: {'p_paper_id': paperId},
+      );
+      final out = <String, int>{};
+      if (data is List) {
+        for (final row in data) {
+          if (row is Map && row['class_id'] is String) {
+            final n = row['attempts'];
+            out[row['class_id'] as String] = n is num ? n.toInt() : 0;
+          }
+        }
+      }
+      return out;
+    } catch (_) {
+      return const {};
     }
   }
 
