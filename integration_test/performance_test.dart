@@ -31,6 +31,8 @@ import 'package:mianyang_quiz/entity/entity.dart';
 import 'package:mianyang_quiz/pages/bank/widgets/question_list_view.dart';
 import 'package:mianyang_quiz/values/values.dart';
 
+import 'support/perf_scenarios.dart';
+
 /// 列表规模：题库页一页 10 条，但用户会一直往下翻，
 /// 200 条足以让「懒加载有没有生效」暴露出来——真全部构建的话滚动会明显掉帧。
 const _rowCount = 200;
@@ -67,6 +69,8 @@ void main() {
       await tester.pumpAndSettle();
     }, reportKey: 'list_first_frame');
   });
+
+  registerExtraPerformanceTests(binding);
 }
 
 /// 外壳必须与真机一致：**ScreenUtilInit 的缩放开关要与 bootstrap 同源**。

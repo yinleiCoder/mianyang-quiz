@@ -40,37 +40,48 @@ class ProfileBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fade = opacity.clamp(0.0, 1.0);
     return Stack(
       fit: StackFit.expand,
       children: [
-        Opacity(
-          opacity: opacity,
-          child: KeyedSubtree(
-            key: const ValueKey('profile-cover'),
-            child: ProfileCover(
-              profile: profile,
-              localBackgroundPath: localBackgroundPath,
-            ),
+        KeyedSubtree(
+          key: const ValueKey('profile-cover'),
+          child: ProfileCover(
+            profile: profile,
+            localBackgroundPath: localBackgroundPath,
           ),
         ),
+        // 性能优化（2026-12）：折叠滚动时不再给整张封面套 Opacity——那会让
+        // 每帧为整块封面开离屏层。改为不透明封面 + 随进度变化的 surface 蒙层，
+        // 合成结果与原淡出等价（cover*fade + surface*(1-fade)）。
+        if (fade < 1)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                key: const ValueKey('profile-cover-scrim'),
+                color: scheme.surface.withValues(alpha: 1 - fade),
+              ),
+            ),
+          ),
         // 2026-12-02 用户口径：顶部不压暗，只在资料区背后留黑渐变托住白字。
-        // 高度 150 设计 px = 展开高度 260 的 58%：资料块（头像 64 + 姓名 +
-        // 联系方式 + 身份 chips）大约 100~120，150 比它多一点，渐变不会掀到照片中部。
+        // 高度 150 设计 px = 展开高度 260 的 58%。透明度直接写进颜色里，
+        // 不再包一层 Opacity。
         Positioned(
           left: 0,
           right: 0,
           bottom: 0,
           height: _bottomGradientHeight.r,
-          child: Opacity(
-            opacity: opacity,
-            child: const DecoratedBox(
-              key: ValueKey('profile-cover-gradient'),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x00000000), Color(0xCC000000)],
-                ),
+          child: DecoratedBox(
+            key: const ValueKey('profile-cover-gradient'),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0),
+                  Colors.black.withValues(alpha: 0.8 * fade),
+                ],
               ),
             ),
           ),
@@ -79,9 +90,10 @@ class ProfileBackdrop extends StatelessWidget {
           left: pagePadding,
           right: pagePadding,
           bottom: AppMetrics.gapLg.r,
-          child: Opacity(
-            opacity: opacity,
-            child: ProfileHeader(profile: profile, schoolName: schoolName),
+          child: ProfileHeader(
+            profile: profile,
+            schoolName: schoolName,
+            opacity: fade,
           ),
         ),
       ],

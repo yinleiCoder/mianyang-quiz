@@ -33,7 +33,8 @@ bool get isDesktopPlatform => defaultTargetPlatform == TargetPlatform.windows;
 /// 用它的同名参数覆盖（widget 参数为 null 时按 `?? () => true` 重置为"开"）——
 /// 结果就是桌面端仍然按 390 的设计宽度线性放大：1280 宽的窗口把 `.sp(16)` 变成 52px，
 /// 界面直接炸掉。这个坑只有在真机上跑起来才看得见。
-bool Function() get screenScaleEnabled => () => !isDesktopPlatform;
+bool Function() get screenScaleEnabled =>
+    () => !isDesktopPlatform;
 
 /// 启动结果：要么拿到依赖，要么拿到无法启动的原因。
 typedef StartupResult = ({AppDependencies? deps, String? failure});
@@ -55,13 +56,20 @@ Future<StartupResult> bootstrap() async {
     // 不是错误，是"还没配"——提示页会列出缺哪几项
     return (
       deps: null,
-      failure: '缺少配置：${Env.missingKeys.join("、")}\n'
+      failure:
+          '缺少配置：${Env.missingKeys.join("、")}\n'
           '请复制 config/dev.example.json 为 config/dev.json 并填入真实值，'
           '然后用 --dart-define-from-file=config/dev.json 启动。',
     );
   }
 
   try {
+    // 外观偏好**先读出来再建 Store**：MaterialApp 若先拿默认值渲染一帧，
+    // 深色模式的用户每次启动都会看到白闪。这里是本地读，与后端初始化并行，
+    // 等两边都好了再往下走（2026-12 性能优化：原先在 initialize 之后串行 await）。
+    final themeStore = ThemeStore();
+    final themeLoaded = themeStore.load();
+
     // 令牌过期自愈：收到 401 就刷新会话并重放一次（见 auth_refresh_client.dart）。
     // 必须在 Supabase.initialize 之前建好并传进去——它要包住整个 http 通道。
     final authClient = AuthRefreshClient(http.Client());
@@ -98,11 +106,12 @@ Future<StartupResult> bootstrap() async {
       return refreshed.session?.accessToken ??
           supabase.client.auth.currentSession?.accessToken;
     };
-    // 外观偏好**先读出来再建 Store**：MaterialApp 若先拿默认值渲染一帧，
-    // 深色模式的用户每次启动都会看到白闪。这里是本地读，与上面的网络初始化比可忽略。
-    final themeStore = ThemeStore();
-    await themeStore.load();
-    final deps = AppDependencies.create(supabase.client, themeStore: themeStore);
+    // 主题在 AppDependencies 之前必须就绪（否则深色用户首帧白闪）。
+    await themeLoaded;
+    final deps = AppDependencies.create(
+      supabase.client,
+      themeStore: themeStore,
+    );
     // 会话恢复不 await：要走网络，等它会让首屏白屏。
     // 路由守卫在 isReady 为 false 时挂起，页面自己显示加载态。
     deps.startSession();

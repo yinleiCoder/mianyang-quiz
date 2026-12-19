@@ -132,15 +132,15 @@ class _ProfileSliverHeaderState extends State<ProfileSliverHeader> {
       scrolledUnderElevation: 0,
       systemOverlayStyle: overlayStyle,
       // 收起后显示用户名；展开时封面底部已有大字姓名。
-      title: Opacity(
-        opacity: t,
-        child: Text(
-          widget.profile.name.isEmpty ? '我的' : widget.profile.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: foreground,
+      // 透明度直接写进文字颜色，避免给标题套 Opacity 多一层合成。
+      title: Text(
+        widget.profile.name.isEmpty ? '我的' : widget.profile.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: foreground.withValues(
+            alpha: (foreground.a * t).clamp(0.0, 1.0),
           ),
         ),
       ),

@@ -9,6 +9,7 @@ library widgets;
 export 'accuracy_chip.dart';
 export 'analysis_view.dart';
 export 'answer_enter_guard.dart';
+export 'answer_sheet_cell_tile.dart';
 export 'answer_sheet_data.dart';
 export 'answer_sheet_grid.dart';
 export 'answer_summary_view.dart';

@@ -94,6 +94,9 @@ Future<void> _pump(WidgetTester tester, CheckinStore store, Size size) async {
       ),
     ),
   );
+  // 首帧之后 CheckinShowcase 才挂上 Lottie（性能优化：不抢首帧），
+  // 所以需要再 pump 一次让延后的那一帧落地。
+  await tester.pump();
   await tester.pump();
 }
 
